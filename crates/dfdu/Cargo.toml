@@ -49,6 +49,10 @@ crossbeam-channel.workspace = true
 lzma-rust2 = { workspace = true, features = ["encoder"] }
 tar.workspace = true
 
+# musl's malloc takes one global lock, which serialises the scan threads.
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc.workspace = true
+
 [target.'cfg(unix)'.dev-dependencies]
 rustix = { workspace = true, features = ["pty", "termios"] }
 
