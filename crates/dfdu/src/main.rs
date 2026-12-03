@@ -1,3 +1,9 @@
+/// The allocator for musl builds. musl's own malloc takes one global lock, so the scan threads
+/// queue on it and a scan runs about three times slower than with glibc.
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
