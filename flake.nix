@@ -25,6 +25,7 @@
           # The test suite needs a terminal, FUSE and root for some cases; CI runs it.
           doCheck = false;
           nativeBuildInputs = [ pkgs.installShellFiles ];
+          buildInputs = [ pkgs.sqlite ];
           postInstall = ''
             installManPage assets/man/*.1
             installShellCompletion --bash --name dfdu assets/completions/dfdu.bash
