@@ -363,6 +363,19 @@ jobs:
           DFDU_ELEVATE_COMMAND: ""
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo --preserve-env=DFDU_BTRFS_DIR,DFDU_ELEVATE_COMMAND,HOME
 
+  nix:
+    name: Nix
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - *checkout
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Build the flake
+        run: nix build --print-build-logs
+      - name: Run the built binary
+        run: ./result/bin/dfdu --version
+
   gui:
     name: GUI (${{ matrix.os }})
     strategy:
@@ -400,7 +413,7 @@ jobs:
     name: CI success
     if: always()
     needs:
-      [lint, clippy, test, coverage, simulation, loom, fuse, btrfs, gui]
+      [lint, clippy, test, coverage, simulation, loom, fuse, btrfs, nix, gui]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
