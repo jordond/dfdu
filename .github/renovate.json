@@ -7,6 +7,7 @@
   ],
   "labels": ["dependencies"],
   "minimumReleaseAge": "3 days",
+  "schedule": ["before 6am on monday"],
   "rangeStrategy": "bump",
   "platformAutomerge": false,
   "osvVulnerabilityAlerts": true,
@@ -64,9 +65,11 @@
       "matchPackageNames": ["libc", "rustix", "windows-sys", "fuser"]
     },
     {
+      "description": "The website's tooling releases almost daily: take it once a month",
       "groupName": "website",
       "matchFileNames": ["website/**", ".github/workflows/website.yml"],
-      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"]
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "schedule": ["before 6am on the first day of the month"]
     },
     {
       "description": "@astrojs/check supports TypeScript 5 and 6 only",
@@ -82,6 +85,18 @@
     {
       "groupName": "test tooling",
       "matchPackageNames": ["insta", "tempfile", "loom"]
+    },
+    {
+      "description": "One weekly PR for every non-breaking crate update. After the named groups so it takes their patch and minor bumps too; 0.x minor bumps stay in their own PRs for review",
+      "groupName": "rust crates",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"]
+    },
+    {
+      "groupName": "rust crates",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["minor"],
+      "matchCurrentVersion": "!/^0\\./"
     }
   ],
   "customManagers": [
