@@ -24,7 +24,10 @@
           cargoBuildFlags = [ "-p" "dfdu" ];
           # The test suite needs a terminal, FUSE and root for some cases; CI runs it.
           doCheck = false;
-          nativeBuildInputs = [ pkgs.installShellFiles ];
+          nativeBuildInputs = [
+            pkgs.installShellFiles
+            pkgs.pkg-config
+          ];
           buildInputs = [ pkgs.sqlite ];
           postInstall = ''
             installManPage assets/man/*.1
