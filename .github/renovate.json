@@ -72,6 +72,11 @@
       "allowedVersions": "<7"
     },
     {
+      "description": "gix crates share gix-hash types and must move together",
+      "groupName": "gitoxide",
+      "matchPackageNames": ["/^gix-/"]
+    },
+    {
       "groupName": "test tooling",
       "matchPackageNames": ["insta", "tempfile", "loom"]
     }
