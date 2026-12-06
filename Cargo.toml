@@ -91,7 +91,7 @@ insta = "1.49.0"
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
 loom = "0.7.3"
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
     "Wdk_Foundation",
     "Wdk_Storage_FileSystem",
     "Win32_Foundation",
