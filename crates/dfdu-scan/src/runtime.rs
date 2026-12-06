@@ -11,12 +11,15 @@ use crate::backend::Backend;
 use crate::shared::{Clock, Shared, Sink, StepResult, Worker};
 use crate::sync::Sleepers;
 
-pub struct RealClock(Instant);
+/// The scan's clock: time since it was made, not counting the time the process was stopped
+/// (Ctrl-Z), so that a call is not reported as stalled because the user put dfdu in the
+/// background ([`dfdu_sys::job::running_ns`]).
+pub struct RealClock(u64);
 
 impl RealClock {
     #[must_use]
     pub fn new() -> Self {
-        RealClock(Instant::now())
+        RealClock(dfdu_sys::job::running_ns())
     }
 }
 
@@ -28,7 +31,10 @@ impl Default for RealClock {
 
 impl Clock for RealClock {
     fn now(&self) -> u64 {
-        u64::try_from(self.0.elapsed().as_nanos()).unwrap_or(u64::MAX - 1) + 1
+        dfdu_sys::job::running_ns()
+            .saturating_sub(self.0)
+            .min(u64::MAX - 1)
+            + 1
     }
 }
 

@@ -327,6 +327,9 @@ fn browse<B: dfdu_scan::Backend, N>(
     let mouse = ui.mouse;
     // The input thread is paused while the job is stopped and the shell has the terminal.
     let suspend = |terminal: &mut ratatui::DefaultTerminal| {
+        if !dfdu_sys::job::can_stop() {
+            return Ok(false);
+        }
         let _paused = reader.pause();
         setup::suspend(terminal, mouse)
     };

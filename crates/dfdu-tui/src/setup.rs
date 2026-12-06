@@ -135,25 +135,37 @@ pub(crate) fn resume_terminal(
         execute!(io::stdout(), ratatui::crossterm::event::EnableMouseCapture)?;
     }
     terminal.hide_cursor()?;
-    terminal.clear()
+    // Not `clear`, which asks the terminal where the cursor is and fails when no answer comes.
+    // Resizing to the full screen clears it and draws the next frame in full.
+    let size = terminal.size()?;
+    terminal.resize(ratatui::layout::Rect::from((
+        ratatui::layout::Position::ORIGIN,
+        size,
+    )))
 }
 
+/// What the status line says when Ctrl-Z cannot stop dfdu.
+pub(crate) const CANNOT_STOP: &str =
+    "Ctrl-Z: no shell to return to (no job control here, or dfdu was not started from a shell)";
+
 /// Gives the terminal back to the shell and stops the job, as Ctrl-Z does outside raw mode,
-/// then takes the terminal again ([`resume_terminal`]) once the job is continued. Does nothing
-/// where there is no job control.
+/// then takes the terminal again ([`resume_terminal`]) once the job is continued. Returns
+/// `false`, leaving the terminal as it is, when the job would not be stopped
+/// ([`dfdu_sys::job::can_stop`]).
 ///
 /// # Errors
 ///
 /// When the terminal cannot be taken back.
-pub(crate) fn suspend(terminal: &mut ratatui::DefaultTerminal, mouse: bool) -> io::Result<()> {
-    if cfg!(not(unix)) {
-        return Ok(());
+pub(crate) fn suspend(terminal: &mut ratatui::DefaultTerminal, mouse: bool) -> io::Result<bool> {
+    if !dfdu_sys::job::can_stop() {
+        return Ok(false);
     }
     restore_terminal(mouse);
     // Sending a signal to its own group does not fail in practice; the terminal is taken
     // back either way.
-    let _ = dfdu_sys::stop_job();
-    resume_terminal(terminal, mouse)
+    let _ = dfdu_sys::job::stop();
+    resume_terminal(terminal, mouse)?;
+    Ok(true)
 }
 
 /// Restores the terminal ([`restore_terminal`]) when dropped, so that every way out of the

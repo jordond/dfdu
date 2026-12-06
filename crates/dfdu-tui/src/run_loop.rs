@@ -57,7 +57,8 @@ where
 /// quits or `input` closes ([`Exit::Quit`]) or asks for a scan outside this one
 /// ([`Exit::Reopen`]), once the session has stopped what runs beside the engine (a comparison
 /// of duplicates, a save to the cache, a record in the history); the engine is the caller's to
-/// shut down.
+/// shut down. It does not own the terminal, so Ctrl-Z does not stop the job here: the status
+/// line says it cannot.
 ///
 /// # Errors
 ///
@@ -85,7 +86,7 @@ where
         &input,
         ui,
         |_, path, _| Ok(Ok(path.clone())),
-        |_| Ok(()),
+        |_| Ok(false),
     )?;
     Ok(opened.map_or(Exit::Quit, Exit::Reopen))
 }
@@ -95,14 +96,15 @@ where
 /// ([`Session::scanned`]): what it opened is returned, or what went wrong with the scan is shown on the
 /// status line and the loop goes on. An error of `open`'s own (the terminal could not be taken
 /// back) ends the loop with it. Ctrl-Z calls `suspend`, which returns once the job is
-/// continued; its error (the terminal could not be taken back) ends the loop too.
+/// continued, or `false` at once when it cannot be stopped (the status line says so); its
+/// error (the terminal could not be taken back) ends the loop too.
 pub(crate) fn event_loop_opening<T, B, N>(
     terminal: &mut Terminal<T>,
     engine: &Engine<B>,
     input: &Receiver<Event>,
     ui: UiOptions,
     mut open: impl FnMut(&mut Terminal<T>, &HostPath, Option<Scanned>) -> io::Result<Result<N, String>>,
-    mut suspend: impl FnMut(&mut Terminal<T>) -> io::Result<()>,
+    mut suspend: impl FnMut(&mut Terminal<T>) -> io::Result<bool>,
 ) -> io::Result<Option<N>>
 where
     T: ratatui::backend::Backend<Error = io::Error>,
@@ -147,7 +149,7 @@ where
     T: ratatui::backend::Backend<Error = io::Error>,
     B: dfdu_scan::Backend,
     O: FnMut(&mut Terminal<T>, &HostPath, Option<Scanned>) -> io::Result<Result<N, String>>,
-    S: FnMut(&mut Terminal<T>) -> io::Result<()>,
+    S: FnMut(&mut Terminal<T>) -> io::Result<bool>,
 {
     let inject_panic = std::env::var_os("DFDU_TEST_UI_PANIC").is_some();
     let changes = session.changes().clone();
@@ -172,7 +174,9 @@ where
             return Ok(None);
         }
         if std::mem::take(&mut session.front_mut().suspend) {
-            (host.suspend)(terminal)?;
+            if !(host.suspend)(terminal)? {
+                session.front_mut().session.status = Some(crate::setup::CANNOT_STOP.to_owned());
+            }
             input_dirty = true;
             continue;
         }

@@ -28,7 +28,7 @@ fn run_opening<N>(
     keys: &[KeyEvent],
     open: impl FnMut(&mut Term, &HostPath, Option<Scanned>) -> std::io::Result<Result<N, String>>,
 ) -> (Option<N>, HostPath) {
-    let (opened, root) = run_hosted(keys, open, |_| Ok(()));
+    let (opened, root) = run_hosted(keys, open, |_| Ok(true));
     (opened.expect("browse"), root)
 }
 
@@ -36,7 +36,7 @@ fn run_opening<N>(
 fn run_hosted<N>(
     keys: &[KeyEvent],
     open: impl FnMut(&mut Term, &HostPath, Option<Scanned>) -> std::io::Result<Result<N, String>>,
-    suspend: impl FnMut(&mut Term) -> std::io::Result<()>,
+    suspend: impl FnMut(&mut Term) -> std::io::Result<bool>,
 ) -> (std::io::Result<Option<N>>, HostPath) {
     let tmp = tempfile::tempdir().expect("temp dir");
     let root = dunce::canonicalize(tmp.path())
@@ -129,7 +129,7 @@ fn ctrl_z_stops_the_job_and_the_loop_goes_on() {
     let no_open = |_: &mut Term, _: &HostPath, _| Ok(Ok(()));
     let (exit, _) = run_hosted(&[ctrl_z(), key(KeyCode::Down)], no_open, |_| {
         stopped += 1;
-        Ok(())
+        Ok(true)
     });
     assert!(matches!(exit, Ok(None)), "{exit:?}");
     assert_eq!(stopped, 1);
@@ -143,7 +143,7 @@ fn ctrl_z_stops_the_job_from_an_overlay() {
     let help = key(KeyCode::Char('?'));
     let (exit, _) = run_hosted(&[help, ctrl_z(), key(KeyCode::Esc)], no_open, |_| {
         stopped += 1;
-        Ok(())
+        Ok(true)
     });
     assert!(matches!(exit, Ok(None)), "{exit:?}");
     assert_eq!(stopped, 1);

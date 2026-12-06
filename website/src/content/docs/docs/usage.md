@@ -28,7 +28,7 @@ Keys follow ncdu. Press `?` in the app for the full list.
 
 Unreadable entries are marked `!` with the reason. Press `!` to list them all.
 
-`Ctrl-Z` puts dfdu in the background and gives you the shell, as in other terminal programs. Run `fg` to come back to where you were. The scan does not run while dfdu is stopped. This works on macOS and Linux; on Windows `Ctrl-Z` does nothing.
+`Ctrl-Z` puts dfdu in the background and gives you the shell, as in other terminal programs. Run `fg` to come back to where you were. A local scan pauses while dfdu is stopped and goes on after `fg`. A scan over ssh keeps running on the other host, and the time stopped does not count toward the 10 seconds after which dfdu gives up on a silent link. Where there is no shell to return to (on Windows, or when dfdu was started by `ssh -t`, `docker run -it` or a new tmux window), the status line says so and dfdu keeps running.
 
 ## Views
 

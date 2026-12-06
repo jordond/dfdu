@@ -201,7 +201,8 @@ pub fn pick(
                 return Ok(Picked::Quit);
             }
             if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('z') {
-                crate::setup::suspend(terminal, mouse)?;
+                let stopped = crate::setup::suspend(terminal, mouse)?;
+                p.status = (!stopped).then(|| crate::setup::CANNOT_STOP.to_owned());
                 continue;
             }
             if let Some(done) = p.key(k.code) {
