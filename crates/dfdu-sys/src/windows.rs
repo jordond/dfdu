@@ -504,7 +504,7 @@ pub fn delete_open(h: BorrowedHandle<'_>) -> io::Result<()> {
         return Err(win32_error(code));
     }
     // Older systems and other filesystems: the plain disposition, which refuses read-only files.
-    let plain = FILE_DISPOSITION_INFO { DeleteFile: true };
+    let plain = FILE_DISPOSITION_INFO { DeleteFile: 1 };
     // SAFETY: as above, for a `FILE_DISPOSITION_INFO`.
     let ok = unsafe {
         SetFileInformationByHandle(
