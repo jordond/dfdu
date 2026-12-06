@@ -1,5 +1,5 @@
 //! The run loop returns when the user asks for a scan outside the one shown: `Parent` twice at
-//! the scan root, or a folder outside it gone to.
+//! the scan root, or a folder outside it gone to. Ctrl-Z stops the job and the loop goes on.
 
 use std::time::Duration;
 
@@ -21,15 +21,23 @@ fn run_with(keys: &[KeyEvent]) -> (Exit, HostPath) {
     (opened.map_or(Exit::Quit, Exit::Reopen), root)
 }
 
+type Term = Terminal<CrosstermBackend<std::io::Sink>>;
+
 /// [`run_with`], a scan outside the one shown opened with `open`: what it opened, if anything.
 fn run_opening<N>(
     keys: &[KeyEvent],
-    open: impl FnMut(
-        &mut Terminal<CrosstermBackend<std::io::Sink>>,
-        &HostPath,
-        Option<Scanned>,
-    ) -> std::io::Result<Result<N, String>>,
+    open: impl FnMut(&mut Term, &HostPath, Option<Scanned>) -> std::io::Result<Result<N, String>>,
 ) -> (Option<N>, HostPath) {
+    let (opened, root) = run_hosted(keys, open, |_| Ok(()));
+    (opened.expect("browse"), root)
+}
+
+/// [`run_opening`], the job stopped with `suspend`: how the loop ended.
+fn run_hosted<N>(
+    keys: &[KeyEvent],
+    open: impl FnMut(&mut Term, &HostPath, Option<Scanned>) -> std::io::Result<Result<N, String>>,
+    suspend: impl FnMut(&mut Term) -> std::io::Result<()>,
+) -> (std::io::Result<Option<N>>, HostPath) {
     let tmp = tempfile::tempdir().expect("temp dir");
     let root = dunce::canonicalize(tmp.path())
         .expect("canonical")
@@ -64,8 +72,8 @@ fn run_opening<N>(
         &input,
         UiOptions::from_env(),
         open,
-    )
-    .expect("browse");
+        suspend,
+    );
     engine.shutdown(Duration::from_millis(200));
     (opened, HostPath::local(&root))
 }
@@ -109,4 +117,44 @@ fn the_parent_is_opened_with_what_the_scan_read() {
     let (path, kept) = opened.expect("opened");
     assert_eq!(path, root.parent().expect("parent"));
     assert_eq!(kept, Some(root));
+}
+
+fn ctrl_z() -> KeyEvent {
+    KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL)
+}
+
+#[test]
+fn ctrl_z_stops_the_job_and_the_loop_goes_on() {
+    let mut stopped = 0;
+    let no_open = |_: &mut Term, _: &HostPath, _| Ok(Ok(()));
+    let (exit, _) = run_hosted(&[ctrl_z(), key(KeyCode::Down)], no_open, |_| {
+        stopped += 1;
+        Ok(())
+    });
+    assert!(matches!(exit, Ok(None)), "{exit:?}");
+    assert_eq!(stopped, 1);
+}
+
+/// Ctrl-Z stops the job from an open overlay too, as Ctrl-C quits from one.
+#[test]
+fn ctrl_z_stops_the_job_from_an_overlay() {
+    let mut stopped = 0;
+    let no_open = |_: &mut Term, _: &HostPath, _| Ok(Ok(()));
+    let help = key(KeyCode::Char('?'));
+    let (exit, _) = run_hosted(&[help, ctrl_z(), key(KeyCode::Esc)], no_open, |_| {
+        stopped += 1;
+        Ok(())
+    });
+    assert!(matches!(exit, Ok(None)), "{exit:?}");
+    assert_eq!(stopped, 1);
+}
+
+#[test]
+fn a_terminal_not_taken_back_after_ctrl_z_ends_the_loop() {
+    let no_open = |_: &mut Term, _: &HostPath, _| Ok(Ok(()));
+    let (exit, _) = run_hosted(&[ctrl_z()], no_open, |_| {
+        Err(std::io::Error::other("no tty"))
+    });
+    let err = exit.err().map(|e| e.to_string()).unwrap_or_default();
+    assert_eq!(err, "no tty");
 }

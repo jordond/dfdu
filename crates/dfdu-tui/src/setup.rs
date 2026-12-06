@@ -138,6 +138,24 @@ pub(crate) fn resume_terminal(
     terminal.clear()
 }
 
+/// Gives the terminal back to the shell and stops the job, as Ctrl-Z does outside raw mode,
+/// then takes the terminal again ([`resume_terminal`]) once the job is continued. Does nothing
+/// where there is no job control.
+///
+/// # Errors
+///
+/// When the terminal cannot be taken back.
+pub(crate) fn suspend(terminal: &mut ratatui::DefaultTerminal, mouse: bool) -> io::Result<()> {
+    if cfg!(not(unix)) {
+        return Ok(());
+    }
+    restore_terminal(mouse);
+    // Sending a signal to its own group does not fail in practice; the terminal is taken
+    // back either way.
+    let _ = dfdu_sys::stop_job();
+    resume_terminal(terminal, mouse)
+}
+
 /// Restores the terminal ([`restore_terminal`]) when dropped, so that every way out of the
 /// browser leaves it as it was. On a panic the hook has restored it already.
 pub(crate) struct Restore {

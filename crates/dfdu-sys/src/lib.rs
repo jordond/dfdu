@@ -62,6 +62,29 @@ pub fn is_privileged() -> bool {
     false
 }
 
+/// Stops this process's group with `SIGTSTP`, as Ctrl-Z does in a terminal that is not in raw
+/// mode, and returns once the group is continued (`fg` in the shell). A group with no shell to
+/// continue it (an orphaned one) is not stopped, and this returns at once.
+///
+/// # Errors
+///
+/// When the signal cannot be sent; `Unsupported` where there is no job control (Windows).
+#[cfg(unix)]
+pub fn stop_job() -> std::io::Result<()> {
+    rustix::process::kill_current_process_group(rustix::process::Signal::TSTP)?;
+    Ok(())
+}
+
+/// Stops this process's group, where there is job control; there is none here.
+///
+/// # Errors
+///
+/// Always `Unsupported`.
+#[cfg(not(unix))]
+pub fn stop_job() -> std::io::Result<()> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// A btrfs subvolume root, as `BTRFS_IOC_GET_SUBVOL_INFO` reports it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SubvolInfo {

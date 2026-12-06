@@ -196,14 +196,15 @@ pub fn run(opts: RunOptions) -> io::Result<()> {
         execute!(io::stdout(), EnableMouseCapture)?;
     }
     let source = match opts.source {
-        Source::Local { path: None, start } => match features::picker::pick(&mut terminal, &theme)?
-        {
-            Picked::Scan(p) => Source::Local {
-                path: Some(p),
-                start,
-            },
-            Picked::Quit => return Ok(()),
-        },
+        Source::Local { path: None, start } => {
+            match features::picker::pick(&mut terminal, &theme, mouse)? {
+                Picked::Scan(p) => Source::Local {
+                    path: Some(p),
+                    start,
+                },
+                Picked::Quit => return Ok(()),
+            }
+        }
         source => source,
     };
     let ui_opts = |setup: Setup, from_file: bool, notice: Option<String>, came_from| UiOptions {
@@ -323,7 +324,14 @@ fn browse<B: dfdu_scan::Backend, N>(
     ),
 ) -> io::Result<Option<N>> {
     let debug_stats = ui.debug;
-    let result = run_loop::event_loop_opening(terminal, &engine, reader.events(), ui, open);
+    let mouse = ui.mouse;
+    // The input thread is paused while the job is stopped and the shell has the terminal.
+    let suspend = |terminal: &mut ratatui::DefaultTerminal| {
+        let _paused = reader.pause();
+        setup::suspend(terminal, mouse)
+    };
+    let result =
+        run_loop::event_loop_opening(terminal, &engine, reader.events(), ui, open, suspend);
     if matches!(result, Ok(Some(_))) {
         *left = engine.read(|m| m.tree.roots().next().map(|r| m.tree.host_path(r)));
         engine.shutdown(Duration::from_millis(200));

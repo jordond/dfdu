@@ -28,6 +28,8 @@ Keys follow ncdu. Press `?` in the app for the full list.
 
 Unreadable entries are marked `!` with the reason. Press `!` to list them all.
 
+`Ctrl-Z` puts dfdu in the background and gives you the shell, as in other terminal programs. Run `fg` to come back to where you were. The scan does not run while dfdu is stopped. This works on macOS and Linux; on Windows `Ctrl-Z` does nothing.
+
 ## Views
 
 ![The cleanup view](/demos/cleanup.gif)

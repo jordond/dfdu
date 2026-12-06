@@ -70,6 +70,8 @@ pub struct App {
     pub columns: crate::view::columns::Columns,
     pub overlay: Overlay,
     pub quit: bool,
+    /// Ctrl-Z was pressed: the run loop gives the terminal back to the shell and stops the job.
+    pub suspend: bool,
     /// A new scan of this path is asked for, outside the scan shown: the run loop opens it.
     pub reopen: Option<HostPath>,
     pub details: details::Details,
@@ -101,6 +103,7 @@ impl App {
             columns: crate::view::columns::Columns::default(),
             overlay: Overlay::None,
             quit: false,
+            suspend: false,
             reopen: None,
             details: details::Details::default(),
             marks_pane: crate::features::marks_pane::MarksPane::default(),
@@ -187,6 +190,10 @@ impl App {
     ) -> Vec<Effect> {
         if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
             self.quit = true;
+            return Vec::new();
+        }
+        if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('z') {
+            self.suspend = true;
             return Vec::new();
         }
         if confirm::is_open(self) {
