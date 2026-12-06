@@ -2,6 +2,20 @@
 
 Notable changes to dfdu, newest first. Generated from the commits by git-cliff and edited by hand.
 
+## [0.6.1] - 2026-12-06
+
+### Added
+
+- **tui:** put dfdu in the background with ctrl-z ([#116](https://github.com/jordond/dfdu/pull/116))
+
+### Fixed
+
+- Commit flake.lock so nix run works ([#104](https://github.com/jordond/dfdu/pull/104))
+
+### Performance
+
+- **cli:** use mimalloc in the musl Linux builds ([#110](https://github.com/jordond/dfdu/pull/110))
+
 ## [0.6.0] - 2026-11-05
 
 ### Added
