@@ -14,6 +14,7 @@
 pub mod acting;
 pub mod dirs;
 mod disks;
+pub mod job;
 mod mounted;
 mod profile;
 mod storage;

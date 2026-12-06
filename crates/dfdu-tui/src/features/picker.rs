@@ -183,7 +183,13 @@ fn row<'a>(d: &Disk, selected: bool, bw: usize, t: &Theme) -> Line<'a> {
 }
 
 /// Runs the picker on an initialised terminal until a disk is chosen or the user quits.
-pub fn pick(terminal: &mut ratatui::DefaultTerminal, theme: &Theme) -> io::Result<Picked> {
+/// Ctrl-Z stops the job ([`crate::setup::suspend`]); `mouse` says whether mouse capture is on
+/// to be turned off and on again.
+pub fn pick(
+    terminal: &mut ratatui::DefaultTerminal,
+    theme: &Theme,
+    mouse: bool,
+) -> io::Result<Picked> {
     let mut p = Picker::new(dfdu_sys::disks(dfdu_sys::DISK_TIMEOUT)?);
     loop {
         terminal.draw(|f| draw(f, &p, theme))?;
@@ -193,6 +199,11 @@ pub fn pick(terminal: &mut ratatui::DefaultTerminal, theme: &Theme) -> io::Resul
             }
             if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('c') {
                 return Ok(Picked::Quit);
+            }
+            if k.modifiers.contains(KeyModifiers::CONTROL) && k.code == KeyCode::Char('z') {
+                let stopped = crate::setup::suspend(terminal, mouse)?;
+                p.status = (!stopped).then(|| crate::setup::CANNOT_STOP.to_owned());
+                continue;
             }
             if let Some(done) = p.key(k.code) {
                 return Ok(done);

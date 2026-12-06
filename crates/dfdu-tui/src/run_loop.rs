@@ -57,7 +57,8 @@ where
 /// quits or `input` closes ([`Exit::Quit`]) or asks for a scan outside this one
 /// ([`Exit::Reopen`]), once the session has stopped what runs beside the engine (a comparison
 /// of duplicates, a save to the cache, a record in the history); the engine is the caller's to
-/// shut down.
+/// shut down. It does not own the terminal, so Ctrl-Z does not stop the job here: the status
+/// line says it cannot.
 ///
 /// # Errors
 ///
@@ -79,9 +80,14 @@ where
     T: ratatui::backend::Backend<Error = io::Error>,
     B: dfdu_scan::Backend,
 {
-    let opened = event_loop_opening(terminal, engine, &input, ui, |_, path, _| {
-        Ok(Ok(path.clone()))
-    })?;
+    let opened = event_loop_opening(
+        terminal,
+        engine,
+        &input,
+        ui,
+        |_, path, _| Ok(Ok(path.clone())),
+        |_| Ok(false),
+    )?;
     Ok(opened.map_or(Exit::Quit, Exit::Reopen))
 }
 
@@ -89,13 +95,16 @@ where
 /// still runs, given what this scan read when the path is above its root
 /// ([`Session::scanned`]): what it opened is returned, or what went wrong with the scan is shown on the
 /// status line and the loop goes on. An error of `open`'s own (the terminal could not be taken
-/// back) ends the loop with it.
+/// back) ends the loop with it. Ctrl-Z calls `suspend`, which returns once the job is
+/// continued, or `false` at once when it cannot be stopped (the status line says so); its
+/// error (the terminal could not be taken back) ends the loop too.
 pub(crate) fn event_loop_opening<T, B, N>(
     terminal: &mut Terminal<T>,
     engine: &Engine<B>,
     input: &Receiver<Event>,
     ui: UiOptions,
     mut open: impl FnMut(&mut Terminal<T>, &HostPath, Option<Scanned>) -> io::Result<Result<N, String>>,
+    mut suspend: impl FnMut(&mut Terminal<T>) -> io::Result<bool>,
 ) -> io::Result<Option<N>>
 where
     T: ratatui::backend::Backend<Error = io::Error>,
@@ -111,23 +120,36 @@ where
         cache: ui.cache.clone(),
     };
     let mut session = Session::over(engine, app, jobs);
-    let result = run(terminal, &mut session, input, ui.mouse, &mut open);
+    let mut host = Host {
+        open: &mut open,
+        suspend: &mut suspend,
+    };
+    let result = run(terminal, &mut session, input, ui.mouse, &mut host);
     session.shutdown(Duration::ZERO);
     result
 }
 
-/// The loop itself, until the user quits, `input` closes or `open` opened a scan outside this
-/// one.
-fn run<T, B, N>(
+/// What the loop asks of the program around it: a scan outside this one opened, and the job
+/// stopped (Ctrl-Z).
+struct Host<'a, O, S> {
+    open: &'a mut O,
+    suspend: &'a mut S,
+}
+
+/// The loop itself, until the user quits, `input` closes or `host.open` opened a scan outside
+/// this one.
+fn run<T, B, N, O, S>(
     terminal: &mut Terminal<T>,
     session: &mut Session<'_, B, App>,
     input: &Receiver<Event>,
     mouse_on: bool,
-    open: &mut impl FnMut(&mut Terminal<T>, &HostPath, Option<Scanned>) -> io::Result<Result<N, String>>,
+    host: &mut Host<'_, O, S>,
 ) -> io::Result<Option<N>>
 where
     T: ratatui::backend::Backend<Error = io::Error>,
     B: dfdu_scan::Backend,
+    O: FnMut(&mut Terminal<T>, &HostPath, Option<Scanned>) -> io::Result<Result<N, String>>,
+    S: FnMut(&mut Terminal<T>) -> io::Result<bool>,
 {
     let inject_panic = std::env::var_os("DFDU_TEST_UI_PANIC").is_some();
     let changes = session.changes().clone();
@@ -151,9 +173,16 @@ where
         if session.front().quit {
             return Ok(None);
         }
+        if std::mem::take(&mut session.front_mut().suspend) {
+            if !(host.suspend)(terminal)? {
+                session.front_mut().session.status = Some(crate::setup::CANNOT_STOP.to_owned());
+            }
+            input_dirty = true;
+            continue;
+        }
         if let Some(path) = session.front_mut().reopen.take() {
             let scanned = session.scanned(&path);
-            match open(terminal, &path, scanned)? {
+            match (host.open)(terminal, &path, scanned)? {
                 Ok(opened) => return Ok(Some(opened)),
                 Err(e) => {
                     session.front_mut().session.status = Some(e);

@@ -48,7 +48,7 @@ use std::io::{self, Read, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, OnceLock};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crate::classifier::{CheckMsg, CheckReq};
 use crate::extents::Inode;
@@ -61,6 +61,7 @@ use dfdu_rules::hash::FastMap as HashMap;
 use dfdu_rules::{RuleSet, Source};
 use dfdu_scan::classify::ClassOpts;
 use dfdu_scan::{Batch, DirId, JobId, JobOptions, ScanMsg, Sink};
+use dfdu_sys::job::running_ns;
 use dfdu_tree::{Host, HostPath, NodeRef};
 use parking_lot::Mutex;
 use wire::{FromAgent, ToAgent, WireClass, read_frame, write_frame};
@@ -298,14 +299,14 @@ impl Drop for Link {
 /// A reader that records how long its current read has waited.
 struct Timed<R> {
     inner: R,
-    start: Instant,
-    /// Nanoseconds after `start` when the current read began; 0 when not reading.
+    /// Nanoseconds after which the current read began, on [`running_ns`]'s clock (which leaves
+    /// out the time the process was stopped by Ctrl-Z); 0 when not reading.
     since: Arc<AtomicU64>,
 }
 
 impl<R: Read> Read for Timed<R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        self.since.store(nanos(self.start.elapsed()) + 1, SeqCst);
+        self.since.store(running_ns() + 1, SeqCst);
         let r = self.inner.read(buf);
         self.since.store(0, SeqCst);
         r
@@ -424,10 +425,8 @@ pub(crate) fn spawn_reader<S: Sink + Send + Sync + 'static>(
     on_end: impl FnOnce() + Send + 'static,
 ) {
     let since = Arc::new(AtomicU64::new(0));
-    let start = Instant::now();
     let mut r = Timed {
         inner: reader,
-        start,
         since: since.clone(),
     };
     {
@@ -436,7 +435,7 @@ pub(crate) fn spawn_reader<S: Sink + Send + Sync + 'static>(
             while !stop.load(SeqCst) && !link.dead.load(SeqCst) {
                 thread::sleep(Duration::from_millis(100));
                 let s = since.load(SeqCst);
-                if s != 0 && nanos(start.elapsed()) - s > nanos(DEAD) {
+                if s != 0 && (running_ns() + 1).saturating_sub(s) > nanos(DEAD) {
                     link.timed_out.store(true, SeqCst);
                     link.kill();
                 }
