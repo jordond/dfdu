@@ -2,6 +2,12 @@
 
 Notable changes to dfdu, newest first. Generated from the commits by git-cliff and edited by hand.
 
+## [0.6.2] - 2026-12-14
+
+### Fixed
+
+- **release:** give dfdu-bin's AUR sources a versioned filename
+
 ## [0.6.1] - 2026-12-06
 
 ### Added
