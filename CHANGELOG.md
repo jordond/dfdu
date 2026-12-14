@@ -2,6 +2,12 @@
 
 Notable changes to dfdu, newest first. Generated from the commits by git-cliff and edited by hand.
 
+## [0.6.3] - 2026-12-14
+
+### Fixed
+
+- **deps:** update ab_glyph so the Linux GUI builds again
+
 ## [0.6.2] - 2026-12-14
 
 ### Fixed
