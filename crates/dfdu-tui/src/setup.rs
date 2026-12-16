@@ -4,6 +4,7 @@
 use std::ffi::OsString;
 use std::io;
 
+use dfdu_session::config::{Columns, Defaults};
 use ratatui::crossterm::event::DisableMouseCapture;
 use ratatui::crossterm::{cursor, execute};
 
@@ -32,7 +33,8 @@ impl ThemeChoice {
     }
 }
 
-/// How the browser looks and which input it takes, from the command line.
+/// How the browser starts, looks and which input it takes, from the command line and the
+/// configuration file.
 #[derive(Clone, Debug)]
 pub struct UiSettings {
     pub theme: ThemeChoice,
@@ -46,6 +48,12 @@ pub struct UiSettings {
     pub debug_stats: bool,
     /// Start with this file type filter (`t`).
     pub types: dfdu_tree::filetype::TypeFilter,
+    /// The optional columns to start with (`c`).
+    pub columns: Columns,
+    /// Animate rows and bars.
+    pub animations: bool,
+    /// The sizes, order and hidden files to start with, and when a delete asks for the word.
+    pub defaults: Defaults,
 }
 
 impl Default for UiSettings {
@@ -57,6 +65,9 @@ impl Default for UiSettings {
             mouse: true,
             debug_stats: false,
             types: dfdu_tree::filetype::TypeFilter::default(),
+            columns: Columns::default(),
+            animations: true,
+            defaults: Defaults::default(),
         }
     }
 }

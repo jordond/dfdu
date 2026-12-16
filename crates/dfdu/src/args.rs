@@ -2,6 +2,7 @@
 //! those that print a table or JSON.
 
 use dfdu_rules::CategoryIx;
+use dfdu_session::config::ConfirmDelete;
 use dfdu_tree::Safety;
 use dfdu_tree::filetype::TypeFilter;
 use dfdu_tui::{Bars, ColorLevel};
@@ -33,12 +34,7 @@ pub enum ReportFormat {
 
 /// A size such as `100M`, `1.5GiB` or `500 KB`: `K`, `M`, `G` and `T` alone are binary units.
 pub fn size_arg(s: &str) -> Result<u64, BadValue> {
-    let t = s.trim();
-    let t = match t.strip_suffix(['K', 'M', 'G', 'T']) {
-        Some(n) => format!("{n}{}iB", &t[n.len()..]),
-        None => t.to_owned(),
-    };
-    dfdu_rules::parse_size(&t)
+    dfdu_session::config::parse_size(s)
         .ok_or_else(|| BadValue(format!("`{s}` is not a size (100M, 1.5GiB, 500KB)")))
 }
 
@@ -106,6 +102,11 @@ pub fn type_filter(s: &str) -> Result<TypeFilter, BadValue> {
         return Err(BadValue::new("name at least one type or extension"));
     }
     Ok(f)
+}
+
+pub fn confirm_flag(s: &str) -> Result<ConfirmDelete, BadValue> {
+    ConfirmDelete::parse(s)
+        .ok_or_else(|| BadValue(format!("expected {}", ConfirmDelete::NAMES.join(" or "))))
 }
 
 /// A `--color` value; `None` detects the level.

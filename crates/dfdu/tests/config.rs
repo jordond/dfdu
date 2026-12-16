@@ -1,0 +1,110 @@
+//! `dfdu config`, and the configuration file read by the other commands.
+
+mod common;
+
+use std::fs;
+use std::path::Path;
+use std::process::Output;
+
+use common::{bin_in, ok, shared_state};
+
+/// Runs `dfdu args` with the configuration file `file`.
+fn with(file: &Path, args: &[&str]) -> Output {
+    bin_in(&shared_state())
+        .env("DFDU_CONFIG", file)
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn stderr(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stderr).into_owned()
+}
+
+#[test]
+fn init_writes_the_template_and_never_replaces_a_file_unasked() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("new/dir/config.toml");
+    let name = file.display().to_string();
+    assert!(ok(with(&file, &["config", "init"])).contains(&name));
+    let written = fs::read_to_string(&file).unwrap();
+    assert_eq!(written, dfdu_session::config::TEMPLATE);
+    assert_eq!(ok(with(&file, &["config", "path"])).trim(), name);
+
+    fs::write(&file, "[scan]\ncross-mounts = true\n").unwrap();
+    let again = with(&file, &["config", "init"]);
+    assert_eq!(again.status.code(), Some(1));
+    assert!(stderr(&again).contains("--force"), "{}", stderr(&again));
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        "[scan]\ncross-mounts = true\n"
+    );
+    ok(with(&file, &["config", "init", "--force"]));
+    assert_eq!(fs::read_to_string(&file).unwrap(), written);
+}
+
+#[test]
+fn show_says_where_each_setting_comes_from() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("config.toml");
+    fs::write(&file, "[scan]\ncross-mounts = true\n").unwrap();
+    let line = |out: &str, key: &str| {
+        let l = out.lines().find(|l| l.starts_with(key)).unwrap();
+        l.split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let out = ok(with(&file, &["config", "show"]));
+    assert_eq!(line(&out, "cross-mounts"), "cross-mounts = true # file");
+    assert_eq!(line(&out, "network"), "network = false # default");
+    let out = ok(with(&file, &["config", "show", "--no-config"]));
+    assert_eq!(line(&out, "cross-mounts"), "cross-mounts = false # default");
+}
+
+#[test]
+fn a_mistake_in_the_file_ends_the_command_and_no_config_gets_past_it() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("config.toml");
+    let dir = tmp.path().join("t");
+    fs::create_dir(&dir).unwrap();
+    let dir = dir.to_str().unwrap();
+    fs::write(&file, "[browse]\nread_only = true\n").unwrap();
+    for args in [
+        &["scan", dir][..],
+        &["report", dir],
+        &["clean", dir, "--yes"],
+        &["config", "show"],
+    ] {
+        let out = with(&file, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        let err = stderr(&out);
+        assert!(
+            err.contains("config.toml:2: ") && err.contains("read_only"),
+            "{err}"
+        );
+    }
+    ok(with(&file, &["scan", dir, "--no-config"]));
+    ok(with(&file, &["config", "path"]));
+    // A file named that is not there is a mistake too.
+    let gone = with(&tmp.path().join("gone.toml"), &["scan", dir]);
+    assert_eq!(gone.status.code(), Some(2));
+}
+
+#[test]
+fn read_only_in_the_file_refuses_the_commands_that_delete() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("config.toml");
+    fs::write(&file, "[browse]\nread-only = true\n").unwrap();
+    let dir = tmp.path().join("t");
+    fs::create_dir(&dir).unwrap();
+    let dir = dir.to_str().unwrap();
+    for args in [
+        &["clean", dir, "--yes"][..],
+        &["recover", "--finish", "1", "--yes"],
+    ] {
+        let out = with(&file, args);
+        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert!(stderr(&out).contains("read-only is set in"), "{args:?}");
+    }
+    // Dry runs change nothing.
+    ok(with(&file, &["clean", dir]));
+    ok(with(&file, &["clean", dir, "--yes", "--no-config"]));
+}

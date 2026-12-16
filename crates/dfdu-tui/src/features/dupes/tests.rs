@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use dfdu_engine::{Command as EngineCommand, Engine, EngineOptions, Model};
 use dfdu_scan::{JobOptions, PortableBackend};
-use dfdu_session::dupes::Run;
+use dfdu_session::dupes::{Run, min_size};
 use dfdu_tree::Target;
 use ratatui::crossterm::event::KeyCode;
 use ratatui::style::Modifier;

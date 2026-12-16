@@ -11,10 +11,12 @@ use std::process::{Command, Output, Stdio};
 
 use serde_json::Value;
 
-/// The `dfdu` binary, with stdin closed.
+/// The `dfdu` binary, with stdin closed and without the configuration file of whoever runs the
+/// tests.
 pub fn bin() -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_dfdu"));
     c.stdin(Stdio::null());
+    c.env("DFDU_CONFIG", "");
     c
 }
 

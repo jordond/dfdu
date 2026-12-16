@@ -27,6 +27,7 @@ fn caught_worker_panic_is_an_error_entry_without_a_crash_report() {
         cmd.args(["scan", "--errors", "--threads", "2"])
             .arg(&tree)
             .env("DFDU_STATE_DIR", &state)
+            .env("DFDU_CONFIG", "")
             .env("RUST_BACKTRACE", "0");
         if inject {
             cmd.env("DFDU_TEST_WORKER_PANIC", "1");

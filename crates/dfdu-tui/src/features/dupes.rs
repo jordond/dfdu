@@ -24,7 +24,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use crate::app::keys::{self, Action};
 use crate::app::views;
 use crate::app::{App, Effect};
-pub use session::{Groups, Intent, Keep, Row, min_size};
+pub use session::{Groups, Intent, Keep, Row};
 
 mod draw;
 

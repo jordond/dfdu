@@ -51,6 +51,7 @@ fn headless_scan_abandons_hung_directories() {
         ])
         .args(["--stall-after", "0.3", "--stall-abandon", "0.5"])
         .arg(&root)
+        .env("DFDU_CONFIG", "")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()

@@ -16,7 +16,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use super::{Keep, Row, kept, live, min_size, open, rows};
+use super::{Keep, Row, kept, live, open, rows};
 use crate::app::App;
 use crate::app::keys::{Action, first_key};
 use crate::features::review::{self, Tally, Tick};
@@ -148,10 +148,10 @@ fn keep_line(t: &Theme, keep: Keep) -> Line<'static> {
 }
 
 /// What the view does, the first line of its empty states.
-fn what_it_does() -> String {
+fn what_it_does(min_size: u64) -> String {
     format!(
         "Finds files with identical contents anywhere in the scan (files of {} or more).",
-        human(min_size())
+        human(min_size)
     )
 }
 
@@ -186,7 +186,7 @@ fn not_compared(f: &mut Frame, app: &App, area: Rect) {
     };
     let e = Empty {
         title: "Duplicates",
-        text: vec![what_it_does(), why],
+        text: vec![what_it_does(app.session.dupes.min_size), why],
         keys,
     };
     empty::draw(f, &app.theme, area, &e);
@@ -210,7 +210,7 @@ pub fn draw(f: &mut Frame, app: &mut App, area: Rect) {
         let e = Empty {
             title: "Duplicates",
             text: vec![
-                what_it_does(),
+                what_it_does(app.session.dupes.min_size),
                 format!(
                     "No duplicates among the {} files compared.",
                     count(found.compared)

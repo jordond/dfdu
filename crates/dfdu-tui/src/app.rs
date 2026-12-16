@@ -123,12 +123,19 @@ impl App {
     /// run loop keeps the rest (mouse, debug panel, history, cache).
     #[must_use]
     pub fn with_options(ui: &crate::UiOptions, now: Instant) -> Self {
+        use dfdu_session::config::Columns;
         let mut app = App {
             color_level: ui.color_level,
             background: ui.background,
+            columns: match ui.columns {
+                Columns::Items => crate::view::columns::Columns::Items,
+                Columns::Modified => crate::view::columns::Columns::ItemsMtime,
+                Columns::None => crate::view::columns::Columns::None,
+            },
             ..App::new(ui.theme.clone(), now)
         };
         let s = &mut app.session;
+        ui.defaults.apply(s);
         s.home.clone_from(&ui.home);
         s.types = ui.types.clone();
         s.read_only = ui.read_only;

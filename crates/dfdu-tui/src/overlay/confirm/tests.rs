@@ -95,6 +95,47 @@ fn with_the_word_asked_for_the_keys_type_it() {
 }
 
 #[test]
+fn the_word_typed_out_of_habit_does_nothing_once_it_is_not_asked_for() {
+    let t0 = Instant::now();
+    let ui = crate::UiOptions {
+        defaults: dfdu_session::config::Defaults {
+            word: session::WordGate::once(),
+            ..Default::default()
+        },
+        ..crate::UiOptions::from_env()
+    };
+    let delete = |fx: &[Effect]| {
+        matches!(
+            fx,
+            [Effect::Send(Command::Delete {
+                mode: Mode::Permanent,
+                ..
+            })]
+        )
+    };
+    let mut app = App::with_options(&ui, t0);
+    app.refresh(snap_without_totals(vec![test_entry(0, "a", 10)], 1), t0);
+    app.key(press(KeyCode::Char('D')), t0);
+    type_word(&mut app, t0);
+    assert!(delete(&app.key(press(KeyCode::Enter), t0)));
+
+    // A browser opened from this one does not ask either.
+    let mut app = App::with_options(&ui, t0);
+    app.refresh(snap_without_totals(vec![test_entry(0, "a", 10)], 1), t0);
+    app.key(press(KeyCode::Char('D')), t0);
+    assert!(!dialog(&app).typing());
+    let out = render(&mut app, t0, 100, 30);
+    assert!(out.contains("delete was typed before"), "{out}");
+    assert!(out.contains("This cannot be undone."), "{out}");
+    type_word(&mut app, t0);
+    assert!(app.session.confirm.is_some(), "the letters do nothing");
+    assert!(app.key(press(KeyCode::Enter), t0).is_empty());
+    assert!(app.session.confirm.is_none(), "Enter cancels");
+    app.key(press(KeyCode::Char('D')), t0);
+    assert!(delete(&app.key(press(KeyCode::Char('y')), t0)));
+}
+
+#[test]
 fn dialog_lists_targets_and_more() {
     let t = Instant::now();
     let mut app = twelve_marked(t);
