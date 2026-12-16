@@ -69,6 +69,61 @@ fn a_missing_file_is_empty_unless_it_was_named() {
 }
 
 #[test]
+fn a_file_too_long_is_refused_rather_than_cut() {
+    let tmp = tempfile::tempdir().expect("temp dir");
+    let path = tmp.path().join("config.toml");
+    let pad = "#".repeat(usize::try_from(MAX_LEN).expect("fits"));
+    std::fs::write(&path, format!("{pad}\n[browse]\nread-only = true\n")).expect("write");
+    let e = Config::read(&path).expect_err("too long").to_string();
+    assert!(e.contains("longer than 1 MiB"), "{e}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_looked_for_is_told_apart_from_a_wrong_one() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().expect("temp dir");
+    let file = tmp.path().join("f");
+    std::fs::write(&file, "").expect("write");
+    // A file where the directory would be: there is no configuration.
+    assert_eq!(
+        load_from(&file.join("config.toml"), false),
+        Ok(Config::default())
+    );
+    let path = tmp.path().join("bad.toml");
+    std::fs::write(&path, "nonsense").expect("write");
+    assert!(!load_from(&path, false).expect_err("wrong").unreachable());
+    if dfdu_sys::is_privileged() {
+        return; // Root looks anywhere.
+    }
+    let shut = tmp.path().join("shut");
+    std::fs::create_dir(&shut).expect("mkdir");
+    let mode = |m| std::fs::set_permissions(&shut, std::fs::Permissions::from_mode(m));
+    mode(0o000).expect("chmod");
+    let r = load_from(&shut.join("config.toml"), false);
+    let named = load_from(&shut.join("config.toml"), true);
+    mode(0o700).expect("chmod");
+    assert!(r.expect_err("not looked for").unreachable());
+    assert!(!named.expect_err("named").unreachable());
+}
+
+#[test]
+fn the_word_is_asked_for_once_only_when_the_file_says_so_and_never_as_root() {
+    let b = |confirm_delete| Browse {
+        confirm_delete,
+        ..Browse::default()
+    };
+    let always = WordGate::always();
+    let is_always = |d: Defaults| d.word.same(&always);
+    assert!(is_always(Defaults::run_as(&b(None), false)));
+    let set = Some(ConfirmDelete::Always);
+    assert!(is_always(Defaults::run_as(&b(set), false)));
+    let once = b(Some(ConfirmDelete::Once));
+    assert!(!is_always(Defaults::run_as(&once, false)));
+    assert!(is_always(Defaults::run_as(&once, true)));
+}
+
+#[test]
 fn sizes_read_back_as_they_are_shown() {
     for n in [0, 1, 1000, 1 << 10, 1 << 20, 3 << 29, 5 << 40] {
         assert_eq!(parse_size(&size_text(n)), Some(n), "{}", size_text(n));

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use dfdu_engine::EngineOptions;
-use dfdu_session::config::{Browse, Config, Defaults};
+use dfdu_session::config::{Browse, Config, ConfirmDelete, Defaults};
 use dfdu_tree::HostPath;
 use dfdu_tui::{Reopen, Reopened, Source, StartLocal, Theme, ThemeChoice, ThemeFile, UiSettings};
 
@@ -51,15 +51,7 @@ pub fn run(mut cli: Cli, config: &Config) -> Result<ExitCode, ExitCode> {
         // Deletion runs on the agent, journalled on its host.
         let rules = cli.rules.remote();
         let job = cli.mounts.job();
-        let (engine, job, root) =
-            remote::engine(host, engine.clone(), job, &path, rules, cli.remote_agent)?;
-        Source::Remote {
-            engine,
-            path: root,
-            job,
-            local: false,
-            elevated: false,
-        }
+        remote::engine(host, engine.clone(), job, &path, rules, cli.remote_agent)?.source()
     } else {
         let resumed = (cli.resume_from.as_deref().map(read_export))
             .transpose()?
@@ -111,10 +103,7 @@ pub fn run(mut cli: Cli, config: &Config) -> Result<ExitCode, ExitCode> {
             types: cli.types.unwrap_or_default(),
             columns: tui.columns.unwrap_or_default(),
             animations: tui.animations.unwrap_or(true),
-            defaults: Defaults::of(&Browse {
-                confirm_delete: cli.confirm_delete.or(file.confirm_delete),
-                ..*file
-            }),
+            defaults: Defaults::of(&merged(cli.confirm_delete, file)),
         },
     };
     match dfdu_tui::run(opts) {
@@ -123,6 +112,14 @@ pub fn run(mut cli: Cli, config: &Config) -> Result<ExitCode, ExitCode> {
             eprintln!("dfdu: {e}");
             Err(ExitCode::from(1))
         }
+    }
+}
+
+/// `file` with the `--confirm-delete` given, if any.
+fn merged(confirm_delete: Option<ConfirmDelete>, file: &Browse) -> Browse {
+    Browse {
+        confirm_delete: confirm_delete.or(file.confirm_delete),
+        ..*file
     }
 }
 
@@ -189,14 +186,8 @@ fn reopen_remote(
         let rules = rule_args.remote();
         // The terminal is ssh's while this runs: what it writes is seen.
         match remote::engine(&host, engine.clone(), mounts.job(), &typed, rules, mode) {
-            Ok((engine, job, root)) => Ok(Reopened {
-                source: Source::Remote {
-                    engine,
-                    path: root,
-                    job,
-                    local: false,
-                    elevated: false,
-                },
+            Ok(started) => Ok(Reopened {
+                source: started.source(),
                 notice: None,
             }),
             Err(_) => Err(std::io::Error::other(format!(
@@ -291,6 +282,20 @@ mod tests {
         let mut reopen = reopen_local(MountArgs::default(), true, None);
         let r = (reopen.source)(&HostPath::local(tmp.path())).expect("source");
         assert_eq!(r.notice, None);
+    }
+
+    #[test]
+    fn confirm_delete_on_the_command_line_wins_over_the_file() {
+        use ConfirmDelete::{Always, Once};
+        let file = |confirm_delete| Browse {
+            confirm_delete,
+            hidden: Some(false),
+            ..Browse::default()
+        };
+        let m = merged(Some(Always), &file(Some(Once)));
+        assert_eq!((m.confirm_delete, m.hidden), (Some(Always), Some(false)));
+        assert_eq!(merged(Some(Once), &file(None)).confirm_delete, Some(Once));
+        assert_eq!(merged(None, &file(Some(Once))).confirm_delete, Some(Once));
     }
 
     #[test]

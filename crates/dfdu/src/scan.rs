@@ -151,9 +151,8 @@ pub fn run(args: ScanArgs) -> Result<ExitCode, ExitCode> {
     // The agent scans with its own workers; the path is on its host, not this one.
     if let Some(host) = args.remote.as_deref() {
         let rules = args.rules.remote();
-        let (e, job, root) =
-            remote::engine(host, opts, base, &args.path, rules, args.remote_agent)?;
-        return scan_with(e, job, root, &key, args);
+        let r = remote::engine(host, opts, base, &args.path, rules, args.remote_agent)?;
+        return scan_with(r.engine, r.job, r.root, &key, args);
     }
     let local = Local {
         mft: args.mounts.use_mft(&args.path),

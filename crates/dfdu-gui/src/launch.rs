@@ -43,6 +43,27 @@ pub struct Launch {
     pub admin: bool,
 }
 
+/// The configuration to use, from what reading its file gave. A file with a mistake may have
+/// meant to say read-only: it is not used, `args` become read-only, and why is for the window
+/// to show.
+pub fn configured(
+    args: &mut Args,
+    loaded: Result<Config, dfdu_session::config::Error>,
+) -> (Config, Option<String>) {
+    match loaded {
+        Ok(config) => (config, None),
+        Err(e) => {
+            eprintln!("dfdu-gui: {e}");
+            args.read_only = true;
+            let why = format!(
+                "Read-only, because the configuration file cannot be used: {e}. Correct it and \
+                 start dfdu again."
+            );
+            (Config::default(), Some(why))
+        }
+    }
+}
+
 /// What `args` open, with `config` for what they do not say, as `dfdu` opens them: an imported scan is browsed read-only and recorded
 /// nowhere; a directory named is opened from its cached scan when there is one.
 ///
@@ -467,6 +488,48 @@ mod tests {
         let off = file("[browse]\nread-only = false\nrules = true\n");
         let s = prepare(&args(&["--read-only", "--no-rules"]), &off).expect("prepares");
         assert!(s.settings.engine.read_only && !s.settings.rules);
+    }
+
+    #[test]
+    fn a_configuration_file_with_a_mistake_makes_the_window_read_only() {
+        use clap::Parser;
+        let tmp = tempfile::tempdir().expect("temp dir");
+        let path = tmp.path().join("config.toml");
+        std::fs::write(&path, "[browse]\nread_only = true\n").expect("write");
+        let mut args = Args::parse_from(["dfdu-gui"]);
+        let (config, why) = configured(&mut args, Config::read(&path));
+        assert!(why.is_some_and(|w| w.contains("read_only")));
+        assert!(
+            prepare(&args, &config)
+                .expect("prepares")
+                .settings
+                .engine
+                .read_only
+        );
+        let mut args = Args::parse_from(["dfdu-gui"]);
+        let (_, why) = configured(&mut args, Ok(Config::default()));
+        assert!(why.is_none() && !args.read_only);
+    }
+
+    #[test]
+    fn each_browser_opened_asks_for_the_word_on_its_own() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let settings = Settings {
+            defaults: Defaults {
+                word: dfdu_session::confirm::WordGate::once(),
+                ..Defaults::default()
+            },
+            ..Settings::default()
+        };
+        let browser = || {
+            let source = picked(dir.path().into(), local(None, JobOptions::default()));
+            open(source, None, &settings, &egui::Context::default()).expect("opened")
+        };
+        let (a, b) = (browser(), browser());
+        assert!(!a.state().word.same(&b.state().word));
+        assert!(!a.state().word.same(&settings.defaults.word));
+        a.shutdown();
+        b.shutdown();
     }
 
     /// The browser of an administrator's scan, from the helper's agent on macOS or pkexec's

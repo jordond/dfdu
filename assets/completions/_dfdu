@@ -27,12 +27,12 @@ upload\:"One sent earlier, else send one, without asking"))' \
 '--theme=[Colour theme\: auto, dark, light, ansi (the terminal'\''s own 16 colours), mono, high-contrast, or NAME for the theme file NAME.toml in dfdu/themes in the configuration directory. auto asks the terminal for its background colour at start (up to 1 s if it does not answer) and picks dark or light, or ansi when the colour is unknown \[default\: auto\]]:THEME:_default' \
 '--color=[Colours\: auto (from the terminal and NO_COLOR), never, 16, 256 or truecolor. A level given here is used even when NO_COLOR is set \[default\: auto\]]:WHEN:_default' \
 '--bars=[Bars\: unicode (eighth blocks, the default) or ascii (# and =, for terminals and fonts without block characters). Overrides the theme file'\''s \`bars\`]:STYLE:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-rules[Do not classify entries\: no categories, no cleanup candidates]' \
 '()--disks[Choose a disk to browse from the mounted filesystems]' \
@@ -78,12 +78,12 @@ upload\:"One sent earlier, else send one, without asking"))' \
 '--backend=[Filesystem access\: \`native\` (the fastest for this system) or \`portable\` (std\:\:fs, the reference the native backends are tested against)]:BACKEND:(native portable)' \
 '(--like-du)--apparent[Show apparent sizes instead of disk usage]' \
 '--like-du[Count data shared between files (btrfs snapshots, reflinks, APFS clones) once per file, as du does, instead of once]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-rules[Do not classify entries\: no categories, no cleanup candidates]' \
 '--by-type[After the tree, print disk usage by file type and the largest extensions]' \
@@ -113,12 +113,12 @@ _arguments "${_arguments_options[@]}" : \
 '--fail-above=[Exit with code 4 when the matches listed, protected ones left out, add up to more than this (\`5GiB\`), for CI]:SIZE:_default' \
 '--format=[Output\: table or json (schema/report.v1.json)]:FORMAT:(table json)' \
 '--threads=[Worker threads]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
@@ -140,12 +140,12 @@ _arguments "${_arguments_options[@]}" : \
 '--allow-commands[Run the owning tool'\''s cleanup command for matches cleaned up that way (\`docker system prune\`, \`go clean -cache\`). Without it they are skipped]' \
 '(--restore-staged)--finish-staged[First delete what earlier sessions left staged (\`dfdu recover\` lists it)]' \
 '--restore-staged[First put back what earlier sessions left staged]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
@@ -161,12 +161,12 @@ _arguments "${_arguments_options[@]}" : \
 '--min-change=[Leave out changes smaller than this (\`1M\`, \`500K\`)]:SIZE:_default' \
 '--format=[Output\: table or json (schema/diff.v1.json)]:FORMAT:(table json)' \
 '--threads=[Worker threads]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
@@ -188,12 +188,12 @@ _arguments "${_arguments_options[@]}" : \
 '--format=[Output\: table or json (schema/dupes.v1.json)]:FORMAT:(table json)' \
 '--top=[Groups to print, the most space to free first \[default\: all\]]:TOP:_default' \
 '--threads=[Threads reading files \[default\: 4; 1 on spinning disks\]]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
@@ -213,12 +213,12 @@ installed\:"The dfdu installed on the host, as \`ssh HOST dfdu agent\`"
 upload\:"One sent earlier, else send one, without asking"))' \
 '(--snapshot)--compress[Compress with zstd (ncdu reads it with \`-f\`; dfdu recognises it on import)]' \
 '--snapshot[Write dfdu'\''s own snapshot format instead (lossless, checked, compressed; for \`dfdu -f\` and \`--resume-from\`, not for ncdu)]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and the configuration file)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
-'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
-'--no-network[Do not descend into network filesystems although the configuration file says so]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help (see more with '\''--help'\'')]' \

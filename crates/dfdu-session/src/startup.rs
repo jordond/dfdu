@@ -95,9 +95,9 @@ pub struct Setup {
     pub read_only: bool,
     /// The user's home directory, shown as `~`: `None` for another machine's scan.
     pub home: Option<PathBuf>,
-    /// The scan runs as an administrator ([`crate::elevate`]): this machine's, read by an
-    /// agent that can see more than this process, whether it was started through pkexec or
-    /// the macOS helper. A scan by this process (`sudo dfdu`) is not: a folder looked up here
+    /// The scan runs as an administrator: an agent of this machine started through pkexec or
+    /// the macOS helper ([`crate::elevate`]), which can see more than this process, or root's
+    /// agent on another host. A scan by this process (`sudo dfdu`) is not: a folder looked up here
     /// is looked up with the rights the scan has.
     pub elevated: bool,
 }
@@ -180,8 +180,7 @@ pub fn open_reusing(
                     read_only,
                     // Another host's paths are not below this one's home directory.
                     home: if local { home() } else { None },
-                    // Only an agent of this machine sees more of it than this user.
-                    elevated: local && elevated,
+                    elevated,
                 },
             })
         }

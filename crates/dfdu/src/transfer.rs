@@ -159,7 +159,8 @@ pub fn export(args: &ExportArgs) -> Result<ExitCode, ExitCode> {
     let opts = launch::headless(false);
     // A remote scan's root is the one the agent resolved on its host.
     let (engine, job, root) = if let Some(host) = &args.remote {
-        remote::engine(host, opts, job, &path, None, args.remote_agent)?
+        let r = remote::engine(host, opts, job, &path, None, args.remote_agent)?;
+        (r.engine, r.job, r.root)
     } else {
         let local = Local {
             mft: args.mounts.use_mft(&path),

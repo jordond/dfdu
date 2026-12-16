@@ -241,6 +241,22 @@ enum Cmd {
     },
 }
 
+impl Cmd {
+    /// The mount flags of the commands the configuration file's `[scan]` applies to. Not
+    /// `dfdu clean`: a setting made for looking must not widen what an unattended delete
+    /// reaches.
+    fn mounts_from_file(&mut self) -> Option<&mut MountArgs> {
+        match self {
+            Cmd::Scan(a) => Some(&mut a.mounts),
+            Cmd::Report(a) => Some(&mut a.mounts),
+            Cmd::Diff(a) => Some(&mut a.mounts),
+            Cmd::Dupes(a) => Some(&mut a.mounts),
+            Cmd::Export(a) => Some(&mut a.mounts),
+            _ => None,
+        }
+    }
+}
+
 /// `dfdu man DIR`: `dfdu.1` and `dfdu-<command>.1` for each visible command.
 fn man(dir: &Path) -> ExitCode {
     use clap::CommandFactory;
@@ -275,20 +291,22 @@ fn man(dir: &Path) -> ExitCode {
 )]
 struct MountArgs {
     /// Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts
-    /// and --network given before it, and the configuration file).
+    /// and --network given before it, and what the configuration file says).
     #[arg(short = 'x', long, overrides_with_all = ["cross_mounts", "network"])]
     one_file_system: bool,
     /// Descend into other local filesystems (disks, tmpfs).
     #[arg(long, overrides_with_all = ["one_file_system", "no_cross_mounts"])]
     cross_mounts: bool,
-    /// Do not descend into other local filesystems although the configuration file says so.
+    /// Do not descend into other local filesystems although the configuration file says
+    /// so (it never does for `dfdu clean`).
     #[arg(long, overrides_with = "cross_mounts")]
     no_cross_mounts: bool,
     /// Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with
     /// or without --cross-mounts.
     #[arg(long, overrides_with_all = ["one_file_system", "no_network"])]
     network: bool,
-    /// Do not descend into network filesystems although the configuration file says so.
+    /// Do not descend into network filesystems although the configuration file says
+    /// so (it never does for `dfdu clean`).
     #[arg(long, overrides_with = "network")]
     no_network: bool,
     /// Windows, as administrator: read each NTFS volume's master file table instead of listing
@@ -299,8 +317,7 @@ struct MountArgs {
 }
 
 impl MountArgs {
-    /// These flags, with what `file` says for those not given. `dfdu clean` does not call it:
-    /// a setting made for looking must not widen what an unattended delete reaches.
+    /// These flags, with what `file` says for those not given ([`Cmd::mounts_from_file`]).
     fn or(self, file: &dfdu_session::config::Scan) -> MountArgs {
         let off = self.one_file_system;
         MountArgs {
@@ -450,41 +467,29 @@ fn main() -> ExitCode {
 
 /// Runs the subcommand. Those that can stop early return the exit code they stop with as
 /// `Err`, so their steps chain with `?`.
-fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
-    let config = || config::load(cli.no_config);
-    let mounts = |m: MountArgs| Ok::<_, ExitCode>(m.or(&config()?.scan));
+fn run(mut cli: Cli) -> Result<ExitCode, ExitCode> {
+    if let Some(m) = cli.cmd.as_mut().and_then(Cmd::mounts_from_file) {
+        *m = m.or(&config::load_to_read(cli.no_config)?.scan);
+    }
+    let no_config = cli.no_config;
+    let config = || config::load(no_config);
     let rules = || RuleArgs::default().load().ok_or(ExitCode::from(1));
     match cli.cmd {
-        Some(Cmd::Scan(mut args)) => {
-            args.mounts = mounts(args.mounts)?;
-            scan::run(args)
-        }
+        Some(Cmd::Scan(args)) => scan::run(args),
         Some(Cmd::Config(cmd)) => config::run(&cmd, cli.no_config),
         Some(Cmd::Disks) => disks::run(),
         Some(Cmd::Update(a)) => Ok(update::run(&a)),
-        Some(Cmd::Report(mut args)) => {
-            args.mounts = mounts(args.mounts)?;
-            report::run(&args, &rules()?)
-        }
+        Some(Cmd::Report(args)) => report::run(&args, &rules()?),
         Some(Cmd::Clean(args)) => {
             if args.yes {
                 config::refuse_read_only(&config()?, "clean --yes")?;
             }
             clean::run(&args, &rules()?)
         }
-        Some(Cmd::Diff(mut args)) => {
-            args.mounts = mounts(args.mounts)?;
-            history::diff(&args)
-        }
+        Some(Cmd::Diff(args)) => history::diff(&args),
         Some(Cmd::History(args)) => history::list(args),
-        Some(Cmd::Dupes(mut args)) => {
-            args.mounts = mounts(args.mounts)?;
-            dupes::run(&args)
-        }
-        Some(Cmd::Export(mut args)) => {
-            args.mounts = mounts(args.mounts)?;
-            transfer::export(&args)
-        }
+        Some(Cmd::Dupes(args)) => dupes::run(&args),
+        Some(Cmd::Export(args)) => transfer::export(&args),
         Some(Cmd::Import(args)) => transfer::import(&args),
         Some(Cmd::Recover(args)) => {
             if args.yes {
@@ -509,7 +514,7 @@ fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
                 path: cli.path.unwrap_or_else(|| PathBuf::from(".")),
                 remote: cli.remote,
                 remote_agent: cli.remote_agent,
-                mounts: mounts(cli.mounts)?,
+                mounts: cli.mounts.or(&config::load_to_read(cli.no_config)?.scan),
                 rules: cli.rules,
                 types: cli.types,
                 no_history: cli.no_history,
@@ -612,6 +617,18 @@ mod tests {
             entered(&["--cross-mounts", "--network", "-x"], true),
             (false, false)
         );
+    }
+
+    #[test]
+    fn the_file_sets_the_mounts_of_every_scan_but_clean() {
+        for cmd in ["scan", "report", "diff", "dupes", "export"] {
+            let cli = Cli::try_parse_from(["dfdu", cmd]).expect(cmd);
+            let mut cmd_args = cli.cmd.expect(cmd);
+            assert!(cmd_args.mounts_from_file().is_some(), "{cmd}");
+        }
+        let cli = Cli::try_parse_from(["dfdu", "clean", "--yes"]).expect("clean");
+        let mut clean = cli.cmd.expect("clean");
+        assert!(clean.mounts_from_file().is_none());
     }
 
     #[test]

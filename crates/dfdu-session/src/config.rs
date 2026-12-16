@@ -163,11 +163,30 @@ fn size<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
 
 /// Why the configuration file was not read: names the file, and the line when there is one.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Error(String);
+pub struct Error {
+    message: String,
+    unreachable: bool,
+}
+
+impl Error {
+    fn new(message: String) -> Self {
+        Error {
+            message,
+            unreachable: false,
+        }
+    }
+
+    /// The default file could not be looked for, so there may be none: a command that deletes
+    /// nothing can go on without it.
+    #[must_use]
+    pub fn unreachable(&self) -> bool {
+        self.unreachable
+    }
+}
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -199,8 +218,12 @@ impl Config {
         let shown = path.display();
         let mut text = String::new();
         std::fs::File::open(path)
-            .and_then(|f| f.take(MAX_LEN).read_to_string(&mut text))
-            .map_err(|e| Error(format!("{shown}: {e}")))?;
+            .and_then(|f| f.take(MAX_LEN + 1).read_to_string(&mut text))
+            .map_err(|e| Error::new(format!("{shown}: {e}")))?;
+        // Never the part read: what was cut off may have said read-only.
+        if text.len() as u64 > MAX_LEN {
+            return Err(Error::new(format!("{shown}: longer than 1 MiB")));
+        }
         Config::parse(&text).map_err(|(line, why)| {
             let at = line.map(|n| format!(":{n}")).unwrap_or_default();
             // Read as root for another user, the file may be a link to one that user cannot
@@ -210,7 +233,7 @@ impl Config {
             } else {
                 why
             };
-            Error(format!("{shown}{at}: {why}"))
+            Error::new(format!("{shown}{at}: {why}"))
         })
     }
 
@@ -331,14 +354,16 @@ pub fn load() -> Result<Config, Error> {
 
 /// [`load`] of `path`, which must exist when it was `named` by the user.
 fn load_from(path: &Path, named: bool) -> Result<Config, Error> {
-    // Only a missing file: a link to nothing, or a directory on the way that cannot be read,
-    // is reported.
-    let missing =
-        std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-    if missing && !named {
-        return Ok(Config::default());
+    use std::io::ErrorKind::{NotADirectory, NotFound};
+    // The file itself, not what it links to: a link to nothing is reported.
+    match std::fs::symlink_metadata(path) {
+        Err(e) if !named && matches!(e.kind(), NotFound | NotADirectory) => Ok(Config::default()),
+        Err(e) if !named => Err(Error {
+            message: format!("{}: {e}", path.display()),
+            unreachable: true,
+        }),
+        _ => Config::read(path),
     }
-    Config::read(path)
 }
 
 /// How a browser starts, before anything is changed in it.
@@ -364,6 +389,11 @@ impl Defaults {
     /// time whatever it says.
     #[must_use]
     pub fn of(browse: &Browse) -> Self {
+        Defaults::run_as(browse, dfdu_sys::is_privileged())
+    }
+
+    /// [`Defaults::of`] in a process that is `privileged`.
+    fn run_as(browse: &Browse, privileged: bool) -> Self {
         let once = browse.confirm_delete == Some(ConfirmDelete::Once);
         Defaults {
             size_mode: match browse.size.unwrap_or_default() {
@@ -378,7 +408,7 @@ impl Defaults {
             }),
             hide_hidden: browse.hidden == Some(false),
             dupes_min_size: (browse.dupes_min_size).unwrap_or_else(crate::dupes::min_size),
-            word: if once && !dfdu_sys::is_privileged() {
+            word: if once && !privileged {
                 WordGate::once()
             } else {
                 WordGate::always()

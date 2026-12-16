@@ -93,18 +93,12 @@ fn main() -> ExitCode {
     if args.helper {
         return helper::serve();
     }
-    // A file with a mistake may have meant to say read-only: nothing is deleted until it is
-    // corrected, and the window says why.
-    let (config, problem) = match (args.no_config, dfdu_session::config::load()) {
-        (true, _) => (Config::default(), None),
-        (false, Ok(config)) => (config, None),
-        (false, Err(e)) => {
-            eprintln!("dfdu-gui: {e}");
-            args.read_only = true;
-            let why = format!("Read-only, the configuration file has a mistake: {e}");
-            (Config::default(), Some(why))
-        }
+    let loaded = if args.no_config {
+        Ok(Config::default())
+    } else {
+        dfdu_session::config::load()
     };
+    let (config, problem) = launch::configured(&mut args, loaded);
     let launch = match launch::prepare(&args, &config) {
         Ok(launch) => launch,
         Err(e) => {
@@ -193,7 +187,7 @@ fn run(
             };
             let mut gui = Gui::new(launch, prefs, file, themes, &cc.egui_ctx);
             if let Some(why) = problem {
-                gui.say(why);
+                gui.problem = Some(why.into());
             }
             let picture = std::env::var_os(shot::VAR);
             if picture.is_some() {

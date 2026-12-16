@@ -33,10 +33,27 @@ pub fn load(ignored: bool) -> Result<Config, ExitCode> {
     if ignored {
         return Ok(Config::default());
     }
-    config::load().map_err(|e| {
-        eprintln!("dfdu: {e}\ndfdu: --no-config runs without the configuration file");
-        ExitCode::from(2)
-    })
+    let config = config::load().map_err(|e| refused(&e))?;
+    look(&config.tui)?;
+    Ok(config)
+}
+
+/// [`load`] for a command that only reads: where the file cannot even be looked for (another
+/// user's home directory, say), it goes on without one.
+pub fn load_to_read(ignored: bool) -> Result<Config, ExitCode> {
+    if !ignored
+        && let Err(e) = config::load()
+        && e.unreachable()
+    {
+        eprintln!("dfdu: {e}; going on without a configuration file");
+        return Ok(Config::default());
+    }
+    load(ignored)
+}
+
+fn refused(e: &config::Error) -> ExitCode {
+    eprintln!("dfdu: {e}\ndfdu: --no-config runs without the configuration file");
+    ExitCode::from(2)
 }
 
 /// The colour level and bars `tui` names. `auto` is no colour level, and so is any level when
@@ -56,9 +73,19 @@ pub fn look(tui: &Tui) -> Result<(Option<ColorLevel>, Option<Bars>), ExitCode> {
 
 /// The environment variable that sets the colours, if one does.
 fn color_var() -> Option<&'static str> {
+    color_var_in(|v| std::env::var_os(v))
+}
+
+/// [`color_var`] in the environment `env`, counted as `dfdu_tui` counts them: the ones that
+/// force colours are off at `0` and `false`.
+fn color_var_in(env: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<&'static str> {
     ["NO_COLOR", "FORCE_COLOR", "CLICOLOR_FORCE"]
         .into_iter()
-        .find(|v| std::env::var_os(v).is_some_and(|v| !v.is_empty()))
+        .find(|&name| {
+            env(name).is_some_and(|v| {
+                !v.is_empty() && (name == "NO_COLOR" || (v != "0" && v != "false"))
+            })
+        })
 }
 
 /// Whether a switch is on: the flag that turns it on or off, else the file, else `default`.
@@ -151,7 +178,6 @@ fn write(path: &Path, force: bool) -> std::io::Result<()> {
 
 fn show(no_config: bool) -> Result<ExitCode, ExitCode> {
     let config = load(no_config)?;
-    look(&config.tui)?;
     let file = config::path().filter(|p| !no_config && p.exists());
     print_out(|w| {
         match &file {
@@ -203,6 +229,18 @@ mod tests {
             assert!(switch(false, false, Some(true), default));
             assert!(!switch(false, false, Some(false), default));
         }
+    }
+
+    #[test]
+    fn a_color_variable_counts_as_the_browser_counts_it() {
+        let with = |name: &'static str, value: &'static str| {
+            color_var_in(move |v| (v == name).then(|| value.into()))
+        };
+        assert_eq!(with("NO_COLOR", "0"), Some("NO_COLOR"));
+        assert_eq!(with("NO_COLOR", ""), None);
+        assert_eq!(with("FORCE_COLOR", "1"), Some("FORCE_COLOR"));
+        assert_eq!(with("FORCE_COLOR", "0"), None);
+        assert_eq!(with("CLICOLOR_FORCE", "false"), None);
     }
 
     #[test]

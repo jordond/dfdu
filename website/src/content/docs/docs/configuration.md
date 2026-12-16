@@ -82,16 +82,16 @@ dfdu still asks for the word every time:
 
 - for 50 GiB or more,
 - for a folder that is still being scanned,
-- when dfdu runs as root or as an administrator. A `--remote` host you log in to as root does not count.
+- when the scan runs as root or as an administrator. This includes a `--remote` host you log in to as root.
 
 ## What wins
 
-A flag wins over an environment variable (`NO_COLOR`, `FORCE_COLOR`), which wins over the file. `DFDU_CACHE=0` turns the cache off whatever the file or `--cache` says.
+A flag wins over an environment variable (`NO_COLOR`, `FORCE_COLOR`), which wins over the file. The exception is `DFDU_CACHE=0`, which turns the cache off whatever the file or `--cache` says.
 
 `--no-config` ignores the file. Put it after the command's name: `dfdu scan --no-config`. Use it in scripts whose results must not depend on your settings. `DFDU_CONFIG=FILE` reads another file, and an empty `DFDU_CONFIG` reads none.
 
 ## Mistakes in the file
 
-An unknown key or a wrong value stops dfdu with exit code 2 and the line it is on. A misspelt `read-only` must not leave deleting on. The desktop app opens read-only and says what is wrong.
+An unknown key or a wrong value stops every command that reads the file, with exit code 2 and what is wrong. Only the browser looks for the theme `theme` names. A misspelt `read-only` must not leave deleting on. The desktop app opens read-only and says what is wrong.
 
 An older dfdu refuses keys it does not know, so update all your machines before sharing a file that uses new ones.
