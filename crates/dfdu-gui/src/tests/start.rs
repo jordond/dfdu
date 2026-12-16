@@ -36,7 +36,7 @@ fn a_folder_dropped_on_the_start_screen_is_scanned() {
     let start = Launch {
         source: Source::Local {
             path: None,
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..local(tmp.path(), true, None)
     };
@@ -70,7 +70,7 @@ fn an_export_chosen_on_the_start_screen_is_browsed_read_only() {
     let start = Launch {
         source: Source::Local {
             path: None,
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..local(tmp.path(), false, None)
     };
@@ -97,7 +97,7 @@ fn an_export_that_does_not_read_says_why() {
     let start = Launch {
         source: Source::Local {
             path: None,
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..local(tmp.path(), false, None)
     };
@@ -159,11 +159,13 @@ fn inner_record() {
         import: None,
         no_rules: true,
         theme: None,
+        no_config: false,
         admin: false,
         agent: false,
         helper: false,
     };
-    let launched = launch::prepare(&args).expect("prepares");
+    let launched =
+        launch::prepare(&args, &dfdu_session::config::Config::default()).expect("prepares");
     assert!(
         launched.settings.record,
         "a scan of this machine is recorded"
@@ -191,7 +193,7 @@ fn the_start_screen_offers_another_computer_and_the_recent_ones() {
     let start = Launch {
         source: Source::Local {
             path: None,
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..local(tmp.path(), true, None)
     };

@@ -62,9 +62,14 @@ pub fn show(
             "No duplicates among the {} files compared.",
             count(found.compared)
         );
-        review::empty(ui, colors, &[&what_it_does(), &none], |ui| {
-            compare_again(ui, colors, out);
-        });
+        review::empty(
+            ui,
+            colors,
+            &[&what_it_does(s.dupes.min_size), &none],
+            |ui| {
+                compare_again(ui, colors, out);
+            },
+        );
         return visible;
     }
     summary(ui, s, colors, found, out);
@@ -81,17 +86,17 @@ pub fn show(
 }
 
 /// What the view does, the first line of what it says before there are groups.
-fn what_it_does() -> String {
+fn what_it_does(min_size: u64) -> String {
     format!(
         "Finds files with identical contents anywhere in the scan (files of {} or more).",
-        human(dupes::min_size())
+        human(min_size)
     )
 }
 
 /// Before anything was compared: how many files a comparison would read, and the button that
 /// starts it.
 fn not_compared(ui: &mut Ui, s: &SessionState, colors: &Colors, out: &mut Vec<Intent>) {
-    let what = what_it_does();
+    let what = what_it_does(s.dupes.min_size);
     let why = match (s.snap.busy, s.dupes.candidates) {
         _ if !s.outside.local => "It reads this machine's files, and this scan is remote or from \
                                   a file: there is nothing here to compare."

@@ -131,6 +131,15 @@ impl Gui {
         gui
     }
 
+    /// Shows `why` on the start screen or the status line of the browser.
+    pub fn say(&mut self, why: &str) {
+        match &mut self.screen {
+            Screen::Start { start, .. } => start.remote_error = Some(why.into()),
+            Screen::Browse(b, _) => b.state_mut().status = Some(why.into()),
+            _ => {}
+        }
+    }
+
     /// Draws a frame of the screen shown in `ui`.
     pub fn show(&mut self, ui: &mut egui::Ui) {
         window_keys(ui.ctx());

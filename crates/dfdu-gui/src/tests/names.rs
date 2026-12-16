@@ -199,7 +199,7 @@ fn the_start_screen_names_its_controls() {
     let start = crate::launch::Launch {
         source: dfdu_session::startup::Source::Local {
             path: None,
-            start: crate::launch::local(None),
+            start: crate::launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..super::local(tmp.path(), true, None)
     };

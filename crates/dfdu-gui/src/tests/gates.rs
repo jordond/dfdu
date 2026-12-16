@@ -86,11 +86,13 @@ fn an_imported_scan_refuses_the_commands_of_this_machine() {
         import: Some(file),
         no_rules: false,
         theme: None,
+        no_config: false,
         admin: false,
         agent: false,
         helper: false,
     };
-    let launched = launch::prepare(&args).expect("the export reads");
+    let launched =
+        launch::prepare(&args, &dfdu_session::config::Config::default()).expect("the export reads");
     assert!(!launched.settings.record, "an import is recorded nowhere");
     let mut h = harness(launched);
     until(&mut h, "the imported scan", |h| shown(h, "d/"));

@@ -92,6 +92,9 @@ pub(super) fn replaced(
             if let Some((old, _)) = old {
                 // The folder come from is selected once the new scan lists it.
                 b.state_mut().came_from = Some(old.state().snap.root_path.clone());
+                // Another folder of the same computer, as the same user ([`plan`]): the word
+                // typed there counts here.
+                b.state_mut().word = old.state().word.clone();
                 old.shutdown();
             }
             Screen::Browse(b, origin)

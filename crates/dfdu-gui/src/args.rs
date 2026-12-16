@@ -1,5 +1,6 @@
 //! The command line: `dfdu-gui [PATH] [--read-only] [--import FILE] [--no-rules] [--theme NAME]`,
-//! the flags of `dfdu` a launcher or a test needs, spelled as `dfdu` spells them.
+//! the flags of `dfdu` a launcher or a test needs, spelled as `dfdu` spells them. What they do
+//! not say is as the configuration file says (`dfdu_session::config`).
 
 use std::path::PathBuf;
 
@@ -26,6 +27,9 @@ pub struct Args {
     /// high-contrast follow the system, as auto does. Without it, the theme chosen last.
     #[arg(long, value_name = "NAME")]
     pub theme: Option<String>,
+    /// Ignore the configuration file, as an empty `DFDU_CONFIG` does.
+    #[arg(long)]
+    pub no_config: bool,
     /// Scan PATH as an administrator: asks for the password, then scans as root while the
     /// window runs as you (Linux).
     #[arg(long, conflicts_with = "import")]
@@ -59,6 +63,7 @@ mod tests {
                 import: None,
                 no_rules: false,
                 theme: None,
+                no_config: false,
                 admin: false,
                 agent: false,
                 helper: false,

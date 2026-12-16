@@ -15,7 +15,7 @@
 
 use dfdu_engine::{Mode, STAGE_UNDO_WINDOW};
 use dfdu_session::SessionState;
-use dfdu_session::confirm::{Confirm, Intent as Ask, Item, LARGE, WORD};
+use dfdu_session::confirm::{Confirm, Intent as Ask, Item, LARGE, WORD, Why};
 use dfdu_session::format::{count, human};
 use dfdu_session::palette::Token;
 use egui::{
@@ -241,14 +241,13 @@ fn frees(ui: &mut Ui, s: &SessionState, c: &Confirm, colors: &Colors) {
 
 /// The field the word is typed in, and why it is asked for.
 fn word(ui: &mut Ui, c: &Confirm, colors: &Colors, view: &mut ViewState, out: &mut Vec<Intent>) {
-    if c.mode() != Mode::Permanent {
-        let why = if c.total() >= LARGE {
-            format!("{} or more: confirm by typing the word.", human(LARGE))
-        } else {
-            format!(
+    if let Some(why) = c.why() {
+        let why = match why {
+            Why::Large => format!("{} or more: confirm by typing the word.", human(LARGE)),
+            Why::Scanning => format!(
                 "Still scanning, may be {} or more: confirm by typing the word.",
                 human(LARGE)
-            )
+            ),
         };
         ui.add(Label::new(copy(colors, why, Token::FgDim)).wrap());
     }

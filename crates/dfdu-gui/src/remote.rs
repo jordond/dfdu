@@ -116,7 +116,7 @@ impl Connecting {
             }
             dfdu_engine::RemoteRules { files }
         });
-        let opts = settings.engine.clone();
+        let (opts, job) = (settings.engine.clone(), settings.job.clone());
         let (t, c, repaint) = (target.clone(), cancel.clone(), ctx.clone());
         let run = move || {
             let opened = env.and_then(|env| {
@@ -124,7 +124,7 @@ impl Connecting {
                     events: ev_tx,
                     ctx: repaint.clone(),
                 };
-                connect(&t, env, rules, opts, &mut front, &c)
+                connect(&t, env, rules, (opts, job), &mut front, &c)
             });
             let _ = done_tx.send(opened);
             repaint.request_repaint();
@@ -374,7 +374,7 @@ fn connect(
     target: &Target,
     env: Vec<(OsString, OsString)>,
     rules: Option<dfdu_engine::RemoteRules>,
-    opts: dfdu_engine::EngineOptions,
+    (opts, job): (dfdu_engine::EngineOptions, dfdu_scan::JobOptions),
     front: &mut Window,
     cancel: &Cancel,
 ) -> Result<remote::Opened, String> {
@@ -395,7 +395,6 @@ fn connect(
     } else {
         Path::new(target.path.trim())
     };
-    let job = dfdu_scan::JobOptions::default();
     let mut opened = remote::open(io, root, rules, opts, job).map_err(|e| e.to_string())?;
     for msg in std::mem::take(&mut opened.errors) {
         eprintln!("dfdu-gui: {}: {msg}", target.host);
