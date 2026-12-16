@@ -3,14 +3,18 @@
 //! ([`Command::Estimate`]); confirming sends one [`Command::Delete`] of every target that is not
 //! inside another. The method is a move to the Trash, staging (renamed aside at once, put back
 //! for a minute, then deleted) or a permanent delete. A permanent delete, and a move to the
-//! Trash of [`LARGE`] or more or of a directory still being scanned, needs [`WORD`] typed. A
-//! read-only browser opens none.
+//! Trash of [`LARGE`] or more or of a directory still being scanned, needs [`WORD`] typed. The
+//! user can have it asked for only once ([`WordGate`]); a permanent delete of [`LARGE`] or more
+//! or of a directory still being scanned asks for it all the same. A read-only browser opens
+//! no dialog.
 //!
 //! The open dialog is [`SessionState::confirm`]; a front end draws it and turns its input into
 //! [`Intent`]s, the typed word's as [`TextOp`]s.
 
 use std::cmp::Reverse;
 use std::collections::HashSet;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use dfdu_engine::{Command, Mode, rel_text};
 use dfdu_tree::NodeRef;
@@ -26,8 +30,66 @@ use crate::view::Then;
 pub const WORD: &str = "delete";
 /// Longest text the confirmation input takes.
 const TYPED_MAX: usize = 16;
-/// A move to the Trash of this much or more also needs the word typed.
+/// A delete of this much or more needs the word typed whatever its method, and however often
+/// it was typed before.
 pub const LARGE: u64 = 50 << 30;
+
+/// Whether a permanent delete asks for [`WORD`]: every time, or until it was typed for one.
+/// Clones share what was typed, so a browser opened from another one on the same computer does
+/// not ask again. It is kept in memory only.
+#[derive(Clone, Debug, Default)]
+pub struct WordGate(Option<Arc<AtomicBool>>);
+
+impl WordGate {
+    /// Asks every time.
+    #[must_use]
+    pub fn always() -> Self {
+        WordGate(None)
+    }
+
+    /// Asks until the word was typed.
+    #[must_use]
+    pub fn once() -> Self {
+        WordGate(Some(Arc::default()))
+    }
+
+    /// The same rule with nothing typed yet, for a browser that shares nothing with this one's.
+    #[must_use]
+    pub fn fresh(&self) -> Self {
+        WordGate(self.0.as_ref().map(|_| Arc::default()))
+    }
+
+    /// The word was typed and is not asked for again.
+    #[must_use]
+    pub fn open(&self) -> bool {
+        self.0.as_ref().is_some_and(|t| t.load(Ordering::Relaxed))
+    }
+
+    /// What is typed for one counts for the other.
+    #[must_use]
+    pub fn same(&self, other: &WordGate) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+
+    fn typed(&self) {
+        if let Some(t) = &self.0 {
+            t.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+/// Why the word is asked for although the method alone does not ask for it.
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum Why {
+    /// [`LARGE`] or more.
+    Large,
+    /// Still being scanned, so it may be.
+    Scanning,
+}
 
 /// One entry the dialog lists.
 #[derive(Clone, Debug)]
@@ -84,6 +146,8 @@ pub struct Confirm {
     typed: LineInput,
     /// The word must be typed to confirm.
     typing: bool,
+    /// A permanent delete alone does not ask for the word ([`WordGate::open`]).
+    relaxed: bool,
     /// The id of the engine's estimate of what the delete frees ([`Command::Estimate`]).
     estimate: u64,
 }
@@ -120,6 +184,7 @@ impl Confirm {
             mode,
             typed: LineInput::default(),
             typing: false,
+            relaxed: false,
             estimate: 0,
         };
         c.set_mode(mode);
@@ -128,7 +193,8 @@ impl Confirm {
 
     fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
-        self.typing = mode == Mode::Permanent || self.total >= LARGE || self.scanning();
+        self.typing =
+            (mode == Mode::Permanent && !self.relaxed) || self.total >= LARGE || self.scanning();
         self.typed.clear();
     }
 
@@ -169,6 +235,24 @@ impl Confirm {
     /// The word must be typed to confirm.
     pub fn typing(&self) -> bool {
         self.typing
+    }
+
+    /// The word was typed for an earlier delete and is not asked for again: the front end says
+    /// so, since the user may start typing it.
+    pub fn waived(&self) -> bool {
+        self.mode == Mode::Permanent && !self.typing
+    }
+
+    /// Why the word is asked for, when the method alone does not ask for it.
+    pub fn why(&self) -> Option<Why> {
+        let by_method = self.mode == Mode::Permanent && !self.relaxed;
+        (self.typing && !by_method).then_some({
+            if self.total >= LARGE {
+                Why::Large
+            } else {
+                Why::Scanning
+            }
+        })
     }
 
     /// The id of the engine's estimate of what the delete frees.
@@ -256,6 +340,9 @@ fn ask(s: &mut SessionState, mode: Mode, targets: Vec<Item>) -> Vec<Effect> {
         return Vec::new();
     }
     let mut c = Confirm::new(targets, mode);
+    // As an administrator the word is asked for every time.
+    c.relaxed = s.word.open() && !s.elevated;
+    c.set_mode(mode);
     s.estimates += 1;
     c.estimate = s.estimates;
     let items = c.sent().map(|t| t.node).collect();
@@ -311,6 +398,10 @@ pub fn act(s: &mut SessionState, intent: Intent) -> Then {
     let mut fx = Vec::new();
     if confirmed {
         let mode = c.mode;
+        // Typed for a large move to the Trash, it says nothing about permanent deletes.
+        if mode == Mode::Permanent && c.typing {
+            s.word.typed();
+        }
         fx.push(Effect::Send(Command::Delete {
             items: c.sent().map(|t| t.node).collect(),
             mode,

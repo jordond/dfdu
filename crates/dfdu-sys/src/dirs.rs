@@ -1,7 +1,7 @@
 //! Where dfdu keeps its files. This module is the one owner of that layout:
 //!
-//! - [`config_dir`]: the configuration directory, holding [`rules_dir`] (rule files) and
-//!   [`theme_dir`] (themes).
+//! - [`config_dir`]: the configuration directory, holding [`config_path`] (`config.toml`),
+//!   [`rules_dir`] (rule files) and [`theme_dir`] (themes).
 //! - [`state_dir`]: the state directory, holding [`journal_dir`] (`ops`, the deletion journals
 //!   and staging), [`crash_dir`] (`crash`, crash reports) and [`history_path`]
 //!   (`history.sqlite3`, the scan history).
@@ -49,6 +49,12 @@ pub fn xdg_data_dir() -> Option<PathBuf> {
 pub fn config_dir() -> Option<PathBuf> {
     let dirs = etcetera::choose_base_strategy().ok()?;
     Some(dirs.config_dir().join("dfdu"))
+}
+
+/// The user's configuration file: `config.toml` in [`config_dir`].
+#[must_use]
+pub fn config_path() -> Option<PathBuf> {
+    Some(config_dir()?.join("config.toml"))
 }
 
 /// Where the user's rule files are: `rules` in [`config_dir`].

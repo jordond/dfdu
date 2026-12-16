@@ -54,11 +54,9 @@ pub fn carry_out<B: Backend>(
         match fx {
             Effect::Send(cmd) => engine.send(cmd),
             Effect::FindDupes => {
+                let min = s.dupes.min_size;
                 let (root, cands) = engine.read(|m| match m.tree.roots().next() {
-                    Some(r) => (
-                        m.tree.path_buf(r),
-                        dfdu_dupes::candidates(&m.tree, r, dupes::min_size()),
-                    ),
+                    Some(r) => (m.tree.path_buf(r), dfdu_dupes::candidates(&m.tree, r, min)),
                     None => (PathBuf::new(), Vec::new()),
                 });
                 dupes::begin(s, root, cands);

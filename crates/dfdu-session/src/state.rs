@@ -133,6 +133,8 @@ pub struct SessionState {
     pub extras: Extras,
     /// The delete confirmation, while it is open.
     pub confirm: Option<Confirm>,
+    /// Whether a permanent delete asks for the word.
+    pub word: crate::confirm::WordGate,
     /// What the front end laid out in its last frame.
     pub viewport: Viewport,
 }
@@ -183,6 +185,7 @@ impl SessionState {
             marks_pane: MarksPane::default(),
             extras: Extras::default(),
             confirm: None,
+            word: crate::confirm::WordGate::always(),
             viewport: Viewport::default(),
         }
     }

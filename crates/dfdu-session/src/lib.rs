@@ -18,12 +18,14 @@
 //! (`details`), the debug counters (`debug`), the list of what could not be read
 //! (`error_list`), the file type filter (`type_filter`), mark by pattern (`mark_pattern`), go to
 //! folder and up past the scan root (`goto`), the text for numbers (`format`), the theme's
-//! tokens, built-in themes and theme files (`palette`), and the single-line text input (`line`).
+//! tokens, built-in themes and theme files (`palette`), the single-line text input (`line`), and
+//! the user's configuration file (`config`).
 
 pub mod act;
 pub mod actions;
 pub mod cache_link;
 pub mod cleanup;
+pub mod config;
 pub mod confirm;
 pub mod debug;
 pub mod details;

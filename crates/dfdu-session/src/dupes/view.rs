@@ -21,14 +21,16 @@ use crate::marks;
 use crate::state::{READ_ONLY, SessionState};
 use crate::view::{Then, View};
 
-/// Files smaller than this are not compared: the size `dfdu dupes` starts from.
+/// Files smaller than this are not compared, unless the user set another size: the one `dfdu dupes` starts from.
 pub fn min_size() -> u64 {
     Options::default().min_size
 }
 
 /// What the view keeps between frames.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Dupes {
+    /// Files smaller than this are not compared.
+    pub min_size: u64,
     /// The selected row.
     pub cursor: usize,
     /// The comparison asked for, running or done.
@@ -47,6 +49,22 @@ pub struct Dupes {
     /// The suggested copies were asked for before the result's files had nodes: they are
     /// marked once a read brings them ([`apply`]).
     tick_waits: bool,
+}
+
+impl Default for Dupes {
+    fn default() -> Self {
+        Dupes {
+            min_size: min_size(),
+            cursor: 0,
+            run: None,
+            keep: Keep::default(),
+            toggled: HashSet::new(),
+            candidates: None,
+            counted_at: None,
+            live_groups: None,
+            tick_waits: false,
+        }
+    }
 }
 
 /// What a front end's keys ask of the view.
@@ -131,7 +149,7 @@ pub fn count(m: &Model, s: &SessionState) -> Option<(u64, usize)> {
     Some((
         version,
         match m.tree.roots().next() {
-            Some(r) => dfdu_dupes::count_candidates(&m.tree, r, min_size()),
+            Some(r) => dfdu_dupes::count_candidates(&m.tree, r, s.dupes.min_size),
             None => 0,
         },
     ))
