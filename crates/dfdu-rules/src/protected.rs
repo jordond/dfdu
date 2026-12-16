@@ -53,6 +53,11 @@ const ALL: &[&str] = &[
 ];
 
 const MACOS: &[&str] = &[
+    // dfdu's own configuration is in the XDG directory on macOS too, not in `{config}`
+    // (`~/Library/Application Support`). A relative `XDG_CONFIG_HOME` is ignored, so the
+    // default stays protected beside it.
+    "{home}/.config/dfdu",
+    "{env:XDG_CONFIG_HOME}/dfdu",
     "/System",
     "/usr",
     "/bin",
