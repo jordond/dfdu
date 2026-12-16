@@ -18,6 +18,8 @@ dfdu -f home.snap                           # browse a saved scan or an ncdu exp
 dfdu update                                 # install the latest release
 ```
 
+The [configuration file](/docs/configuration/) can turn on `--cross-mounts` and `--network` for every command but `clean`. In scripts, pass `--no-config` to ignore it.
+
 `clean` changes nothing without `--yes`. JSON output is versioned; the schemas are in [`schema/`](https://github.com/jordond/dfdu/tree/main/schema). `dfdu --help` lists every option and exit code.
 
 ## Look

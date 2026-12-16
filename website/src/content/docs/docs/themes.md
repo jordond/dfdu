@@ -21,6 +21,8 @@ Choose one with `--theme`:
 dfdu --theme light ~
 ```
 
+To use it every time, set `theme` in the [configuration file](/docs/configuration/).
+
 The default, `--theme auto`, asks your terminal for its background colour when dfdu starts and picks `dark` or `light` to match. If the terminal does not answer within a second, it uses `ansi`.
 
 You can also switch themes while dfdu is running from the command palette (`:`).

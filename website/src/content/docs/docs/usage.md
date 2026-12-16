@@ -52,7 +52,7 @@ On a scan of another host (`--remote`), going up or to a folder outside the scan
 
 ## Mounts
 
-Like `ncdu -x`, a scan stays on one filesystem. Add `--cross-mounts` for other local filesystems and `--network` for network mounts.
+Like `ncdu -x`, a scan stays on one filesystem. Add `--cross-mounts` for other local filesystems and `--network` for network mounts. To always enter them, set `cross-mounts` or `network` in the [configuration file](/docs/configuration/).
 
 ## The scan cache
 
@@ -62,4 +62,4 @@ A cache is used for 14 days and the cache keeps at most 1 GiB, readable only by 
 
 ## Deleting
 
-Deletes go to the Trash. Permanent deletes (`D`) ask you to type `delete`. `--read-only` removes the delete keys.
+Deletes go to the Trash. Permanent deletes (`D`) ask you to type `delete`, as do deletes of 50 GiB or more and of folders still being scanned. `confirm-delete = "once"` in the [configuration file](/docs/configuration/#typing-delete-once) asks for a permanent delete only once until you quit. `--read-only` removes the delete keys.
