@@ -35,3 +35,5 @@ dfdu update                                 # install the latest release
 ![dfdu diff showing what grew](/demos/diff.gif)
 
 Every scan is recorded, which is what `dfdu diff` compares against.
+
+When `dfdu diff --format json` scans a directory, `errors` lists the entries it could not read, just as in `dfdu scan --format json`. Check this list before treating a drop in size as freed space. The list is empty if every entry was read. Comparing two saved scans omits `errors`.

@@ -10,7 +10,7 @@ use std::fs;
 use std::path::Path;
 
 use common::{dfdu_in, ok};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn schema() -> (boon::Schemas, boon::SchemaIndex) {
     let (schemas, ix) = common::schemas(&["scan.v1.json", "diff.v1.json"], &["diff.v1.json"]);
@@ -88,6 +88,7 @@ fn diff_against_history_and_files() {
     let doc = json(&["diff", r]);
     assert_eq!(doc["old"]["source"], "history");
     assert_eq!(doc["new"]["source"], "scan");
+    assert_eq!(doc["errors"], json!([]));
     let got = changes(&doc, &root);
     let names: Vec<(&str, &str)> = got
         .iter()
@@ -119,11 +120,52 @@ fn diff_against_history_and_files() {
     // Two files (directories are compared, as in the history).
     let doc = json(&["diff", snap1.to_str().unwrap(), snap2.to_str().unwrap()]);
     assert_eq!(doc["old"]["source"], snap1.to_str().unwrap());
+    assert!(doc.get("errors").is_none());
     let names: Vec<String> = changes(&doc, &root).into_iter().map(|c| c.0).collect();
     assert_eq!(names, ["goes", "grows", "new"].map(String::from));
     // Scans with other options are not compared.
     let o = dfdu_in(&state, &["diff", r, "--cross-mounts"]);
     assert_eq!(o.status.code(), Some(1));
+}
+
+/// Read errors belong to the new scan even when no changes are listed.
+#[cfg(unix)]
+#[test]
+fn diff_lists_read_errors_from_the_new_scan() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmp = tempfile::tempdir().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
+    let root = base.join("tree");
+    let locked = root.join("locked");
+    let state = base.join("state");
+    fs::create_dir_all(&locked).unwrap();
+    let r = root.to_str().unwrap();
+    ok(dfdu_in(&state, &["scan", r]));
+
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = fs::read_dir(&locked).is_ok();
+    let out = dfdu_in(
+        &state,
+        &[
+            "diff", r, "--since", "24h", "--format", "json", "--top", "0",
+        ],
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o700)).unwrap();
+    if readable {
+        // Root can still read the directory.
+        return;
+    }
+
+    assert_eq!(out.status.code(), Some(3), "{out:?}");
+    let doc: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let (schemas, ix) = schema();
+    schemas.validate(&doc, ix).unwrap();
+    assert_eq!(doc["changes"], json!([]));
+    assert_eq!(
+        doc["errors"],
+        json!([{ "path": locked, "dir": true, "problem": "permission denied" }])
+    );
 }
 
 /// Piped `dfdu PATH --no-history` scans without recording, like `dfdu scan PATH --no-history`.

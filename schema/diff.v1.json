@@ -13,7 +13,8 @@
     "old": { "$ref": "#/$defs/side" },
     "new": { "$ref": "#/$defs/side" },
     "total": { "$ref": "#/$defs/change" },
-    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } }
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+    "errors": { "type": "array", "items": { "$ref": "scan.v1.json#/$defs/error" }, "description": "Entries the new scan could not read. Present only when diff scans a directory." }
   },
   "$defs": {
     "side": {
