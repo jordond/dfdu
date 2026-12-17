@@ -52,7 +52,7 @@ fn local(dir: &Path, read_only: bool, journal: Option<PathBuf>) -> Launch {
     Launch {
         source: Source::Local {
             path: Some(dir.to_path_buf()),
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         settings: Settings {
             engine: EngineOptions {
@@ -62,6 +62,7 @@ fn local(dir: &Path, read_only: bool, journal: Option<PathBuf>) -> Launch {
             },
             record: false,
             rules: false,
+            ..Settings::default()
         },
         admin: false,
     }
@@ -76,7 +77,7 @@ fn with_rules(dir: &Path, read_only: bool, journal: Option<PathBuf>, rules: &str
     let mut l = local(dir, read_only, journal);
     l.source = Source::Local {
         path: Some(dir.to_path_buf()),
-        start: launch::local(Some(Arc::new(set))),
+        start: launch::local(Some(Arc::new(set)), dfdu_scan::JobOptions::default()),
     };
     l
 }

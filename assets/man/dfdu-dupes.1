@@ -4,7 +4,7 @@
 .SH NAME
 dfdu\-dupes \- Scan a directory and list the files with identical contents (size, then partial hash, then SHA\-256), the most space to free first
 .SH SYNOPSIS
-\fBdfdu dupes\fR [\fB\-\-min\-size\fR] [\fB\-\-format\fR] [\fB\-\-top\fR] [\fB\-\-threads\fR] [\fB\-x\fR|\fB\-\-one\-file\-system\fR] [\fB\-\-cross\-mounts\fR] [\fB\-\-network\fR] [\fB\-\-mft\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIPATH\fR] 
+\fBdfdu dupes\fR [\fB\-\-min\-size\fR] [\fB\-\-format\fR] [\fB\-\-top\fR] [\fB\-\-threads\fR] [\fB\-x\fR|\fB\-\-one\-file\-system\fR] [\fB\-\-cross\-mounts\fR] [\fB\-\-no\-cross\-mounts\fR] [\fB\-\-network\fR] [\fB\-\-no\-network\fR] [\fB\-\-mft\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fIPATH\fR] 
 .SH DESCRIPTION
 Scan a directory and list the files with identical contents (size, then partial hash, then SHA\-256), the most space to free first
 .SH OPTIONS
@@ -32,13 +32,19 @@ Groups to print, the most space to free first [default: all]
 Threads reading files [default: 4; 1 on spinning disks]
 .TP
 \fB\-x\fR, \fB\-\-one\-file\-system\fR
-Stay on the filesystem of the scanned directory (the default; overrides \-\-cross\-mounts and \-\-network given before it)
+Stay on the filesystem of the scanned directory (the default; overrides \-\-cross\-mounts and \-\-network given before it, and what the configuration file says)
 .TP
 \fB\-\-cross\-mounts\fR
 Descend into other local filesystems (disks, tmpfs)
 .TP
+\fB\-\-no\-cross\-mounts\fR
+Do not descend into other local filesystems although the configuration file says so (it never does for `dfdu clean`)
+.TP
 \fB\-\-network\fR
 Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without \-\-cross\-mounts
+.TP
+\fB\-\-no\-network\fR
+Do not descend into network filesystems although the configuration file says so (it never does for `dfdu clean`)
 .TP
 \fB\-\-mft\fR
 Windows, as administrator: read each NTFS volume\*(Aqs master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual

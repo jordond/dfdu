@@ -3,11 +3,11 @@
 //! Trash and a permanent delete, `s` between the Trash and staging (renamed aside at once, put
 //! back with `U` for a minute, then deleted). A permanent delete, and a move to the Trash of
 //! 50 GiB or more or of a directory still being scanned, needs the word "delete" typed and
-//! `Enter`. The dialog and its gate are the session's (`dfdu_session::confirm`): the keys turn
+//! `Enter`; the configuration file can have a permanent delete ask for it only once. The dialog and its gate are the session's (`dfdu_session::confirm`): the keys turn
 //! into its intents.
 
 use dfdu_engine::Mode;
-use dfdu_session::confirm::{self as session, Intent, LARGE, WORD};
+use dfdu_session::confirm::{self as session, Intent, LARGE, WORD, Why};
 use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -31,7 +31,9 @@ pub fn is_open(app: &App) -> bool {
 
 /// Handles a key while the dialog is open. `Esc` and `n` cancel, `p` and `s` switch the
 /// method (`s` only before anything is typed), and without the word to type `y` confirms and
-/// any other key cancels; with it the keys edit the word and `Enter` confirms.
+/// any other key cancels; with it the keys edit the word and `Enter` confirms. When the word
+/// was typed before and is not asked for again, other letters do nothing: typing it out of
+/// habit must not close the dialog and go on in the browser.
 pub fn key(app: &mut App, k: KeyEvent) -> Vec<Effect> {
     let Some(c) = &app.session.confirm else {
         return Vec::new();
@@ -41,6 +43,7 @@ pub fn key(app: &mut App, k: KeyEvent) -> Vec<Effect> {
         KeyCode::Char('p' | 'P') => Intent::SwitchPermanent,
         KeyCode::Char('s' | 'S') if !c.typing() || c.typed().is_empty() => Intent::SwitchStage,
         KeyCode::Char('y' | 'Y') if !c.typing() => Intent::Confirm,
+        KeyCode::Char(_) if c.waived() => return Vec::new(),
         _ if !c.typing() => Intent::Cancel,
         _ => match line_keys::op(&k) {
             Some(op) => Intent::Text(op),
@@ -209,17 +212,19 @@ fn method<'a>(lines: &mut Vec<Line<'a>>, c: &'a Confirm, t: &Theme) {
         Span::styled("s", t.key),
         Span::raw(format!(" {staging}")),
     ]));
-    if c.mode() != Mode::Permanent && c.typing() {
-        let why = if c.total() >= LARGE {
-            format!(" {} or more: confirm by typing the word.", human(LARGE))
-        } else {
-            format!(
-                " Still scanning, may be {} or more: confirm by typing the word.",
-                human(LARGE)
-            )
-        };
-        lines.push(Line::styled(why, t.fg_dim));
-    }
+    let why = match c.why() {
+        Some(Why::Large) => Some(format!(
+            " {} or more: confirm by typing the word.",
+            human(LARGE)
+        )),
+        Some(Why::Scanning) => Some(format!(
+            " Still scanning, may be {} or more: confirm by typing the word.",
+            human(LARGE)
+        )),
+        None if c.waived() => Some(format!(" {WORD} was typed before: y is enough.")),
+        None => None,
+    };
+    lines.extend(why.map(|w| Line::styled(w, t.fg_dim)));
     lines.push(if c.typing() {
         let mut spans = vec![
             Span::raw(" type "),

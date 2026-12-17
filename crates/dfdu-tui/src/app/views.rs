@@ -48,9 +48,9 @@ pub fn carry(app: &mut App, then: Then) -> Vec<Effect> {
 }
 
 /// What the scope line adds after `whole scan: <root>` for `view`: which files Duplicates
-/// compares.
-pub fn scope_note(view: View) -> Option<String> {
-    (view == View::Duplicates).then(|| format!("files of {} or more", human(dupes::min_size())))
+/// compares, those of `min_size` or more.
+pub fn scope_note(view: View, min_size: u64) -> Option<String> {
+    (view == View::Duplicates).then(|| format!("files of {} or more", human(min_size)))
 }
 
 /// What a tab adds after its name: Cleanup's reclaimable total once a read of its matches came

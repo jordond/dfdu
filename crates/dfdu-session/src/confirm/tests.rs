@@ -156,6 +156,125 @@ fn a_large_or_unfinished_trash_delete_needs_the_word() {
     assert!(!dialog(&s).typing(), "the finished one alone");
 }
 
+/// Deletes the selected entry permanently, typing the word.
+fn delete_typed(s: &mut SessionState) {
+    let _ = open(s, Mode::Permanent);
+    type_text(s, WORD);
+    assert_eq!(deleted(&act(s, Intent::Confirm)), Some(Mode::Permanent));
+}
+
+/// Whether a permanent delete of the selected entry asks for the word.
+fn asks(s: &mut SessionState) -> bool {
+    let _ = open(s, Mode::Permanent);
+    let typing = dialog(s).typing();
+    let _ = act(s, Intent::Cancel);
+    typing
+}
+
+#[test]
+fn by_default_the_word_is_asked_for_every_time() {
+    let mut s = browser(vec![test_entry(0, "a", 10)]);
+    delete_typed(&mut s);
+    assert!(asks(&mut s));
+}
+
+#[test]
+fn asked_for_once_the_word_is_not_asked_for_again_but_the_dialog_is() {
+    let mut s = browser(vec![test_entry(0, "a", 10)]);
+    s.word = WordGate::once();
+    delete_typed(&mut s);
+    let fx = open(&mut s, Mode::Permanent);
+    assert!(
+        matches!(fx.as_slice(), [Effect::Send(Command::Estimate { .. })]),
+        "opening deletes nothing: {fx:?}"
+    );
+    assert!(!dialog(&s).typing() && dialog(&s).waived());
+    assert_eq!(dialog(&s).why(), None);
+    assert_eq!(deleted(&act(&mut s, Intent::Cancel)), None);
+    // Switching to a permanent delete does not ask either.
+    let _ = open(&mut s, Mode::Trash);
+    assert!(!dialog(&s).waived(), "the Trash never asked");
+    let _ = act(&mut s, Intent::SwitchPermanent);
+    assert!(!dialog(&s).typing());
+    assert_eq!(
+        deleted(&act(&mut s, Intent::Confirm)),
+        Some(Mode::Permanent)
+    );
+}
+
+#[test]
+fn only_the_word_typed_for_a_permanent_delete_counts() {
+    let mut s = browser(vec![test_entry(0, "big", 50 * GIB), test_entry(1, "a", 10)]);
+    s.word = WordGate::once();
+    let _ = open(&mut s, Mode::Trash);
+    type_text(&mut s, WORD);
+    assert_eq!(deleted(&act(&mut s, Intent::Confirm)), Some(Mode::Trash));
+    s.move_to(1);
+    assert!(asks(&mut s), "typed for the Trash");
+    let _ = open(&mut s, Mode::Permanent);
+    type_text(&mut s, "delet");
+    assert_eq!(deleted(&act(&mut s, Intent::Confirm)), None);
+    assert!(asks(&mut s), "a wrong word");
+    let _ = open(&mut s, Mode::Permanent);
+    type_text(&mut s, WORD);
+    let _ = act(&mut s, Intent::Cancel);
+    assert!(asks(&mut s), "typed and cancelled");
+}
+
+#[test]
+fn large_and_unfinished_deletes_ask_again_by_every_method() {
+    let scanning = EntryData {
+        is_dir: true,
+        mark: Mark::Scanning,
+        ..test_entry(1, "growing", 10)
+    };
+    let mut s = browser(vec![
+        test_entry(0, "big", 50 * GIB),
+        scanning,
+        test_entry(2, "a", 5),
+    ]);
+    s.word = WordGate::once();
+    s.move_to(2);
+    delete_typed(&mut s);
+    assert!(!asks(&mut s));
+    for (row, why) in [(0, Why::Large), (1, Why::Scanning)] {
+        s.move_to(row);
+        for mode in [Mode::Trash, Mode::Stage, Mode::Permanent] {
+            let _ = open(&mut s, mode);
+            assert!(dialog(&s).typing(), "{mode:?} {why:?}");
+            assert_eq!(dialog(&s).why(), Some(why), "{mode:?}");
+            assert_eq!(deleted(&act(&mut s, Intent::Confirm)), None);
+        }
+    }
+}
+
+#[test]
+fn the_other_refusals_hold_once_the_word_was_typed() {
+    let mut s = browser(vec![test_entry(0, "a", 10)]);
+    s.word = WordGate::once();
+    delete_typed(&mut s);
+    s.elevated = true;
+    assert!(asks(&mut s), "as an administrator");
+    s.elevated = false;
+    assert!(!asks(&mut s));
+    s.read_only = true;
+    assert!(open(&mut s, Mode::Permanent).is_empty());
+    assert!(s.confirm.is_none());
+}
+
+#[test]
+fn what_was_typed_is_shared_by_clones_and_not_by_a_fresh_gate() {
+    let gate = WordGate::once();
+    let (clone, fresh) = (gate.clone(), gate.fresh());
+    gate.typed();
+    assert!(clone.open() && !fresh.open() && !gate.fresh().open());
+    fresh.typed();
+    assert!(fresh.open());
+    let always = WordGate::always();
+    always.typed();
+    assert!(!always.open() && !always.fresh().open());
+}
+
 #[test]
 fn a_read_only_browser_opens_no_dialog() {
     let mut s = browser(vec![test_entry(0, "a", 10)]);

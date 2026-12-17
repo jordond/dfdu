@@ -476,6 +476,7 @@ dependencies = [
  "dunce",
  "hex",
  "nucleo-matcher",
+ "serde",
  "sha2",
  "toml",
 ]

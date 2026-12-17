@@ -51,6 +51,7 @@ export default defineConfig({
         {
           label: 'Guides',
           items: [
+            { label: 'Configuration', slug: 'docs/configuration' },
             { label: 'Cleanup rules', slug: 'docs/rules' },
             { label: 'Themes', slug: 'docs/themes' },
             { label: 'Benchmarks', slug: 'docs/benchmarks' },

@@ -227,6 +227,27 @@ mod tests {
         agent.join().unwrap();
     }
 
+    /// What asks for the word every time ([`crate::confirm`]) follows the agent, not only this
+    /// process.
+    #[test]
+    fn roots_agent_on_another_host_is_elevated() {
+        for privileged in [true, false] {
+            let dir = tempfile::tempdir().unwrap();
+            let (io, agent) = agent();
+            let opts = EngineOptions::default();
+            let job = JobOptions::default();
+            let mut r = crate::remote::open(io, dir.path(), None, opts.clone(), job).unwrap();
+            r.privileged = privileged;
+            let Ok(Opened::Native(started)) = open(r.source(), &opts, true) else {
+                panic!("not opened");
+            };
+            assert!(!started.setup.local);
+            assert_eq!(started.setup.elevated, privileged);
+            started.engine.shutdown(std::time::Duration::from_secs(1));
+            agent.join().unwrap();
+        }
+    }
+
     #[test]
     fn an_agent_that_never_starts_is_a_refusal() {
         let (down_r, down_w) = std::io::pipe().unwrap();

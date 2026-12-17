@@ -4,19 +4,25 @@
 .SH NAME
 dfdu \- Disk usage browser for the terminal
 .SH SYNOPSIS
-\fBdfdu\fR [\fB\-x\fR|\fB\-\-one\-file\-system\fR] [\fB\-\-cross\-mounts\fR] [\fB\-\-network\fR] [\fB\-\-mft\fR] [\fB\-\-no\-rules\fR] [\fB\-\-disks\fR] [\fB\-\-resume\-from\fR] [\fB\-f\fR|\fB\-\-file\fR] [\fB\-\-read\-only\fR] [\fB\-\-remote\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-type\fR] [\fB\-\-no\-history\fR] [\fB\-\-no\-cache\fR] [\fB\-\-theme\fR] [\fB\-\-color\fR] [\fB\-\-bars\fR] [\fB\-\-no\-mouse\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIPATH\fR] [\fIsubcommands\fR]
+\fBdfdu\fR [\fB\-x\fR|\fB\-\-one\-file\-system\fR] [\fB\-\-cross\-mounts\fR] [\fB\-\-no\-cross\-mounts\fR] [\fB\-\-network\fR] [\fB\-\-no\-network\fR] [\fB\-\-mft\fR] [\fB\-\-no\-rules\fR] [\fB\-\-disks\fR] [\fB\-\-resume\-from\fR] [\fB\-f\fR|\fB\-\-file\fR] [\fB\-\-read\-only\fR] [\fB\-\-no\-read\-only\fR] [\fB\-\-confirm\-delete\fR] [\fB\-\-remote\fR] [\fB\-\-remote\-agent\fR] [\fB\-\-type\fR] [\fB\-\-no\-history\fR] [\fB\-\-history\fR] [\fB\-\-no\-cache\fR] [\fB\-\-cache\fR] [\fB\-\-rules\fR] [\fB\-\-theme\fR] [\fB\-\-color\fR] [\fB\-\-bars\fR] [\fB\-\-no\-mouse\fR] [\fB\-\-mouse\fR] [\fB\-\-no\-config\fR] [\fB\-h\fR|\fB\-\-help\fR] [\fB\-V\fR|\fB\-\-version\fR] [\fIPATH\fR] [\fIsubcommands\fR]
 .SH DESCRIPTION
 Disk usage browser for the terminal
 .SH OPTIONS
 .TP
 \fB\-x\fR, \fB\-\-one\-file\-system\fR
-Stay on the filesystem of the scanned directory (the default; overrides \-\-cross\-mounts and \-\-network given before it)
+Stay on the filesystem of the scanned directory (the default; overrides \-\-cross\-mounts and \-\-network given before it, and what the configuration file says)
 .TP
 \fB\-\-cross\-mounts\fR
 Descend into other local filesystems (disks, tmpfs)
 .TP
+\fB\-\-no\-cross\-mounts\fR
+Do not descend into other local filesystems although the configuration file says so (it never does for `dfdu clean`)
+.TP
 \fB\-\-network\fR
 Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without \-\-cross\-mounts
+.TP
+\fB\-\-no\-network\fR
+Do not descend into network filesystems although the configuration file says so (it never does for `dfdu clean`)
 .TP
 \fB\-\-mft\fR
 Windows, as administrator: read each NTFS volume\*(Aqs master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual
@@ -35,6 +41,12 @@ Browse a scan saved in FILE (a snapshot, an ncdu JSON export, plain or zstd, or 
 .TP
 \fB\-\-read\-only\fR
 Never delete anything: the browser leaves out its delete keys and runs cleanup commands only as dry runs
+.TP
+\fB\-\-no\-read\-only\fR
+Allow deleting although the configuration file says read\-only
+.TP
+\fB\-\-confirm\-delete\fR \fI<WHEN>\fR
+When a permanent delete asks for the word "delete": always (the default), or once, until dfdu is closed. Deletes of 50 GiB or more, folders still being scanned, and dfdu run as root always ask
 .TP
 \fB\-\-remote\fR \fI<HOST>\fR
 Browse PATH on HOST, scanned there by the dfdu agent through ssh (sent there if HOST has none, see \-\-remote\-agent) and classified with the rules of this host. The delete keys delete on HOST, unless \-\-read\-only; nothing is recorded in the history
@@ -60,20 +72,35 @@ Show only files of these types or extensions, comma\-separated: `video,audio,.is
 \fB\-\-no\-history\fR
 Do not record the scan in the history, nor show what grew since the last one
 .TP
+\fB\-\-history\fR
+Record the scan although the configuration file turns the history off
+.TP
 \fB\-\-no\-cache\fR
 Scan PATH afresh: do not open its cached scan, nor save this one (`DFDU_CACHE=0` turns the cache off for good). Without it, the browser opens the last complete scan of PATH at once, if one is cached, and brings it up to date in the background; scans that take 3 s or more are cached for 14 days (`dfdu cache list`)
 .TP
-\fB\-\-theme\fR \fI<THEME>\fR [default: auto]
-Colour theme: auto, dark, light, ansi (the terminal\*(Aqs own 16 colours), mono, high\-contrast, or NAME for the theme file NAME.toml in dfdu/themes in the configuration directory. auto asks the terminal for its background colour at start (up to 1 s if it does not answer) and picks dark or light, or ansi when the colour is unknown
+\fB\-\-cache\fR
+Use the scan cache although the configuration file turns it off (not over `DFDU_CACHE=0`)
 .TP
-\fB\-\-color\fR \fI<WHEN>\fR [default: auto]
-Colours: auto (from the terminal and NO_COLOR), never, 16, 256 or truecolor. A level given here is used even when NO_COLOR is set
+\fB\-\-rules\fR
+Classify entries although the configuration file turns the rules off
+.TP
+\fB\-\-theme\fR \fI<THEME>\fR
+Colour theme: auto, dark, light, ansi (the terminal\*(Aqs own 16 colours), mono, high\-contrast, or NAME for the theme file NAME.toml in dfdu/themes in the configuration directory. auto asks the terminal for its background colour at start (up to 1 s if it does not answer) and picks dark or light, or ansi when the colour is unknown [default: auto]
+.TP
+\fB\-\-color\fR \fI<WHEN>\fR
+Colours: auto (from the terminal and NO_COLOR), never, 16, 256 or truecolor. A level given here is used even when NO_COLOR is set [default: auto]
 .TP
 \fB\-\-bars\fR \fI<STYLE>\fR
 Bars: unicode (eighth blocks, the default) or ascii (# and =, for terminals and fonts without block characters). Overrides the theme file\*(Aqs `bars`
 .TP
 \fB\-\-no\-mouse\fR
 Do not capture the mouse (click to select, double\-click to open, wheel to scroll). While it is captured, most terminals select text with Shift held down
+.TP
+\fB\-\-mouse\fR
+Capture the mouse although the configuration file turns it off
+.TP
+\fB\-\-no\-config\fR
+Ignore the configuration file (`dfdu config path`), as an empty `DFDU_CONFIG` does. After a command\*(Aqs name: `dfdu scan \-\-no\-config`
 .TP
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
@@ -117,6 +144,9 @@ List what earlier sessions left unfinished (staged items, interrupted deletes), 
 .TP
 dfdu\-cache(1)
 List or clear the scans the browser cached, which it opens at once next time
+.TP
+dfdu\-config(1)
+Write, find or show the configuration file, which holds defaults for these options
 .TP
 dfdu\-update(1)
 Check for a newer release of dfdu and install it over this one (checked against its published SHA\-256). A dfdu installed with Homebrew, Nix, Scoop, winget or a system package manager is left to it: the command to update it is printed instead

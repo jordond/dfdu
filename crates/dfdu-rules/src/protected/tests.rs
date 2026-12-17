@@ -52,6 +52,32 @@ fn system_paths_and_their_exceptions() {
 }
 
 #[test]
+fn dfdus_own_configuration_is_protected_on_every_platform() {
+    let p = mac();
+    assert!(p.covers(b"/Users/u/.config/dfdu"));
+    assert!(p.covers(b"/Users/u/.config/dfdu/config.toml"));
+    assert!(p.covers(b"/Users/u/.config/dfdu/rules/mine.toml"));
+    assert!(!p.covers(b"/Users/u/.config/other"));
+    let moved = Protected::new(&Env::with(
+        Platform::MacOs,
+        &[("HOME", "/Users/u"), ("XDG_CONFIG_HOME", "/Users/u/conf")],
+    ));
+    assert!(moved.covers(b"/Users/u/conf/dfdu/config.toml"));
+    assert!(moved.covers(b"/Users/u/.config/dfdu"));
+    assert!(!moved.covers(b"/Users/u/conf/other"));
+
+    assert!(linux().covers(b"/home/u/.config/dfdu/config.toml"));
+    let w = Protected::new(&Env::with(
+        Platform::Windows,
+        &[
+            ("USERPROFILE", r"C:\Users\u"),
+            ("APPDATA", r"C:\Users\u\AppData\Roaming"),
+        ],
+    ));
+    assert!(w.covers(b"C:/Users/u/AppData/Roaming/dfdu/config.toml"));
+}
+
+#[test]
 fn linux_and_windows() {
     let p = linux();
     assert!(p.covers(b"/var/lib/docker/overlay2"));

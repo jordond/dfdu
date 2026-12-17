@@ -31,7 +31,7 @@ pub struct DupesArgs {
     #[arg(long)]
     threads: Option<usize>,
     #[command(flatten)]
-    mounts: MountArgs,
+    pub mounts: MountArgs,
 }
 
 #[derive(clap::ValueEnum, Clone, Copy, PartialEq)]

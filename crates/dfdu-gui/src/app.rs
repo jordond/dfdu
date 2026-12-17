@@ -67,6 +67,9 @@ pub struct Gui {
     updates: crate::update::Updates,
     /// The ssh passwords given in this run ([`crate::secrets`]).
     secrets: crate::secrets::Secrets,
+    /// Why the configuration file is not used, shown above every screen: the window is
+    /// read-only for it ([`launch::configured`]).
+    pub problem: Option<String>,
 }
 
 impl Gui {
@@ -101,6 +104,7 @@ impl Gui {
             admin: None,
             updates: crate::update::Updates::new(),
             secrets: crate::secrets::Secrets::default(),
+            problem: None,
         };
         gui.choose(gui.prefs.theme.clone(), ctx);
         gui.screen = match source {
@@ -137,6 +141,18 @@ impl Gui {
         let colors = Colors::new(ui.ctx().theme(), self.file_in_use());
         let current = self.themes().iter().position(|t| *t == self.prefs.theme);
         let mut reopen = None;
+        if let Some(why) = &self.problem {
+            egui::Panel::top("dfdu-config-problem")
+                .frame(
+                    egui::Frame::new()
+                        .fill(colors.chrome.raised)
+                        .inner_margin(egui::Margin::symmetric(16, 8)),
+                )
+                .show(ui, |ui| {
+                    let text = kit::sans(why, 12.0).color(colors.fg(Token::StatusError));
+                    ui.add(egui::Label::new(text).wrap());
+                });
+        }
         match &mut self.screen {
             Screen::Start { start, .. } => {
                 if let Some(w) = self.secrets.warning() {

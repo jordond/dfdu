@@ -120,6 +120,13 @@ pub struct UiOptions {
     pub cache: Option<CacheLink>,
     /// The file type filter to start with.
     pub types: dfdu_tree::filetype::TypeFilter,
+    /// The optional columns to start with.
+    pub columns: dfdu_session::config::Columns,
+    /// Animate rows and bars.
+    pub animations: bool,
+    /// How the browser starts. The word typed for a permanent delete is shared by the browsers
+    /// opened with clones of it.
+    pub defaults: dfdu_session::config::Defaults,
     /// The scan is of this machine's disks: mounts it did not enter and links out of it are
     /// looked up here (not for imported or remote scans).
     pub local: bool,
@@ -153,6 +160,9 @@ impl UiOptions {
             history: None,
             cache: None,
             types: dfdu_tree::filetype::TypeFilter::default(),
+            columns: dfdu_session::config::Columns::default(),
+            animations: true,
+            defaults: dfdu_session::config::Defaults::default(),
             local: false,
             read_only: false,
             from_file: false,
@@ -217,6 +227,9 @@ pub fn run(opts: RunOptions) -> io::Result<()> {
         history: setup.jobs.history,
         cache: setup.jobs.cache,
         types: ui.types.clone(),
+        columns: ui.columns,
+        animations: ui.animations,
+        defaults: ui.defaults.clone(),
         local: setup.local,
         read_only: setup.read_only,
         from_file,

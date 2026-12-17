@@ -38,7 +38,7 @@ This page is for contributors. It follows one scan through the crates in `crates
 
 ## Scanning: dfdu-sys and dfdu-scan
 
-`dfdu-sys` wraps the OS calls that no safe crate provides: the btrfs ioctls and FIEMAP on Linux, `getattrlistbulk` on macOS, and the directory enumeration calls of the Windows backend. On other systems its functions report "not available" rather than fail to build. It also lists disks (`disks`, `Disk`), reads the mount table (`mounts_at`, `MountInfo`) and tells what storage a path is on (`storage`, `Storage`). Its `dirs` module owns where dfdu keeps its files: config, state, cache, crash and rule directories.
+`dfdu-sys` wraps the OS calls that no safe crate provides: the btrfs ioctls and FIEMAP on Linux, `getattrlistbulk` on macOS, and the directory enumeration calls of the Windows backend. On other systems its functions report "not available" rather than fail to build. It also lists disks (`disks`, `Disk`), reads the mount table (`mounts_at`, `MountInfo`) and tells what storage a path is on (`storage`, `Storage`). Its `dirs` module owns where dfdu keeps its files: config, state, cache, crash and rule directories. `dfdu-session` reads the configuration file (`config`).
 
 `dfdu-scan` is the scanner. It reads directories through the `Backend` trait. There is one backend per platform (`LinuxBackend`, `MacBackend`, `WindowsBackend`) and a `PortableBackend` for everything else. `NativeBackend` names the right one for the build, and `native_backend` sets it up for a given `Storage`. A wrapper that changes one behaviour of a backend implements `Forward` instead.
 

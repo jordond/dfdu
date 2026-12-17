@@ -5,25 +5,34 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use dfdu_engine::EngineOptions;
+use dfdu_session::config::{Browse, Config, ConfirmDelete, Defaults};
 use dfdu_tree::HostPath;
 use dfdu_tui::{Reopen, Reopened, Source, StartLocal, Theme, ThemeChoice, ThemeFile, UiSettings};
 
+use crate::config::{look, switch};
 use crate::launch::Local;
 use crate::transfer::read_export;
 use crate::{Cli, MountArgs, RuleArgs, remote};
 
 /// `dfdu [PATH]` on a terminal: the browser, on PATH, a disk from the picker, a scan read from a
-/// file, or a directory on another host.
-pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
-    let theme = match theme_choice(&cli.theme, dfdu_sys::dirs::theme_dir().as_deref()) {
+/// file, or a directory on another host. What the flags do not say is as `config` says.
+pub fn run(mut cli: Cli, config: &Config) -> Result<ExitCode, ExitCode> {
+    let (file, tui) = (&config.browse, &config.tui);
+    let (color, bars) = look(tui)?;
+    cli.mounts = cli.mounts.or(&config.scan);
+    cli.rules.no_rules = !switch(cli.with_rules, cli.rules.no_rules, file.rules, true);
+    let no_cache = !switch(cli.cache, cli.no_cache, file.cache, true);
+    let history = switch(cli.history, cli.no_history, file.history, true);
+    let theme = (cli.theme.as_deref().or(tui.theme.as_deref())).unwrap_or("auto");
+    let theme = match theme_choice(theme, dfdu_sys::dirs::theme_dir().as_deref()) {
         Ok(theme) => theme,
         Err(e) => {
-            eprintln!("dfdu: theme {}: {e}", cli.theme);
+            eprintln!("dfdu: theme {theme}: {e}");
             return Err(ExitCode::from(2));
         }
     };
     let engine = EngineOptions {
-        read_only: cli.read_only,
+        read_only: switch(cli.read_only, cli.no_read_only, file.read_only, false),
         ..EngineOptions::from_env()
     };
     let path = cli.path.unwrap_or_else(|| PathBuf::from("."));
@@ -42,15 +51,7 @@ pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
         // Deletion runs on the agent, journalled on its host.
         let rules = cli.rules.remote();
         let job = cli.mounts.job();
-        let (engine, job, root) =
-            remote::engine(host, engine.clone(), job, &path, rules, cli.remote_agent)?;
-        Source::Remote {
-            engine,
-            path: root,
-            job,
-            local: false,
-            elevated: false,
-        }
+        remote::engine(host, engine.clone(), job, &path, rules, cli.remote_agent)?.source()
     } else {
         let resumed = (cli.resume_from.as_deref().map(read_export))
             .transpose()?
@@ -62,7 +63,7 @@ pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
         // Checked before the browser takes the terminal. With --disks the directory is not
         // known yet, and --mft is not used.
         let rules = cli.rules.load();
-        reopen = Some(reopen_local(cli.mounts, cli.no_cache, rules.clone()));
+        reopen = Some(reopen_local(cli.mounts, no_cache, rules.clone()));
         let local = Local {
             mft: !cli.disks && cli.mounts.use_mft(root.as_deref().unwrap_or(&path)),
             threads: None,
@@ -71,7 +72,7 @@ pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
         };
         // The cache is for a directory named on the command line, not one read from a file or
         // chosen from the disks.
-        let slot = (resumed.is_none() && !cli.disks && !cli.no_cache)
+        let slot = (resumed.is_none() && !cli.disks && !no_cache)
             .then(|| cache_slot(&path, &local))
             .flatten();
         let start: StartLocal = Box::new(move |path, opts| local.start(path, opts));
@@ -91,15 +92,18 @@ pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
     let opts = dfdu_tui::RunOptions {
         source,
         engine,
-        history: !cli.no_history && cli.import.is_none(),
+        history: history && cli.import.is_none(),
         reopen,
         ui: UiSettings {
             theme,
-            color: cli.color.0,
-            bars: cli.bars,
-            mouse: !cli.no_mouse,
+            color: cli.color.map_or(color, |c| c.0),
+            bars: cli.bars.or(bars),
+            mouse: switch(cli.mouse, cli.no_mouse, tui.mouse, true),
             debug_stats: cli.debug_stats,
             types: cli.types.unwrap_or_default(),
+            columns: tui.columns.unwrap_or_default(),
+            animations: tui.animations.unwrap_or(true),
+            defaults: Defaults::of(&merged(cli.confirm_delete, file)),
         },
     };
     match dfdu_tui::run(opts) {
@@ -108,6 +112,14 @@ pub fn run(cli: Cli) -> Result<ExitCode, ExitCode> {
             eprintln!("dfdu: {e}");
             Err(ExitCode::from(1))
         }
+    }
+}
+
+/// `file` with the `--confirm-delete` given, if any.
+fn merged(confirm_delete: Option<ConfirmDelete>, file: &Browse) -> Browse {
+    Browse {
+        confirm_delete: confirm_delete.or(file.confirm_delete),
+        ..*file
     }
 }
 
@@ -174,14 +186,8 @@ fn reopen_remote(
         let rules = rule_args.remote();
         // The terminal is ssh's while this runs: what it writes is seen.
         match remote::engine(&host, engine.clone(), mounts.job(), &typed, rules, mode) {
-            Ok((engine, job, root)) => Ok(Reopened {
-                source: Source::Remote {
-                    engine,
-                    path: root,
-                    job,
-                    local: false,
-                    elevated: false,
-                },
+            Ok(started) => Ok(Reopened {
+                source: started.source(),
                 notice: None,
             }),
             Err(_) => Err(std::io::Error::other(format!(
@@ -276,6 +282,20 @@ mod tests {
         let mut reopen = reopen_local(MountArgs::default(), true, None);
         let r = (reopen.source)(&HostPath::local(tmp.path())).expect("source");
         assert_eq!(r.notice, None);
+    }
+
+    #[test]
+    fn confirm_delete_on_the_command_line_wins_over_the_file() {
+        use ConfirmDelete::{Always, Once};
+        let file = |confirm_delete| Browse {
+            confirm_delete,
+            hidden: Some(false),
+            ..Browse::default()
+        };
+        let m = merged(Some(Always), &file(Some(Once)));
+        assert_eq!((m.confirm_delete, m.hidden), (Some(Always), Some(false)));
+        assert_eq!(merged(Some(Once), &file(None)).confirm_delete, Some(Once));
+        assert_eq!(merged(None, &file(Some(Once))).confirm_delete, Some(Once));
     }
 
     #[test]

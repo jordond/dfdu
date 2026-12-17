@@ -76,6 +76,22 @@ fn a_read_only_browser_shows_no_way_to_delete() {
 pub const EXPORT: &[u8] = br#"[1,2,{},[{"name":"/nowhere"},[{"name":"d","dsize":4096},{"name":"f","asize":5,"dsize":4096}]]]"#;
 
 #[test]
+fn what_is_wrong_with_the_configuration_file_stays_on_screen() {
+    let tmp = tempfile::tempdir().expect("temp dir");
+    std::fs::write(tmp.path().join("a"), b"x").expect("write");
+    let mut h = window(tmp.path());
+    h.step();
+    let gui = h.state_mut().gui.as_mut().expect("opened");
+    gui.problem = Some("config.toml:2: wrong".into());
+    until(&mut h, "the scan", scan_done);
+    h.key_press(Key::ArrowDown);
+    h.step();
+    h.step();
+    assert!(shown_part(&h, "config.toml:2: wrong"));
+    close(h);
+}
+
+#[test]
 fn an_imported_scan_refuses_the_commands_of_this_machine() {
     let tmp = tempfile::tempdir().expect("temp dir");
     let file = tmp.path().join("scan.json");
@@ -86,11 +102,13 @@ fn an_imported_scan_refuses_the_commands_of_this_machine() {
         import: Some(file),
         no_rules: false,
         theme: None,
+        no_config: false,
         admin: false,
         agent: false,
         helper: false,
     };
-    let launched = launch::prepare(&args).expect("the export reads");
+    let launched =
+        launch::prepare(&args, &dfdu_session::config::Config::default()).expect("the export reads");
     assert!(!launched.settings.record, "an import is recorded nowhere");
     let mut h = harness(launched);
     until(&mut h, "the imported scan", |h| shown(h, "d/"));

@@ -100,7 +100,7 @@ Where a tool has its own cleanup command, such as `docker system prune`, select 
 
 Mark entries with Space, or tick them in Cleanup and Duplicates, then press `d` (or Delete) to move them to the Trash, or `D` to delete them permanently. Right-click a row for the same actions.
 
-The delete dialog lists the items, their total size, and how much space dfdu expects to free. It opens with Cancel selected, so pressing Enter by accident deletes nothing. Permanent deletes, and moves to the Trash of 50 GiB or more, ask you to type `delete` first.
+The delete dialog lists the items, their total size, and how much space dfdu expects to free. It opens with Cancel selected, so pressing Enter by accident deletes nothing. Permanent deletes, deletes of 50 GiB or more, and deletes of folders still being scanned ask you to type `delete` first. The [configuration file](/docs/configuration/#typing-delete-once) can have permanent deletes ask only once until you close the app.
 
 ![The delete dialog](/gui/delete.png)
 
@@ -152,8 +152,9 @@ dfdu-gui [PATH] [--read-only] [--import FILE] [--no-rules] [--theme NAME] [--adm
 | `--import FILE` | Browse a saved scan: a dfdu snapshot or an ncdu export. |
 | `--no-rules` | No categories and no cleanup suggestions. |
 | `--theme NAME` | `auto`, `dark`, `light`, or a theme file's name. |
+| `--no-config` | Ignore the [configuration file](/docs/configuration/). |
 | `--admin` | Scan as an administrator (Linux). |
 
 The command line tools (`scan`, `report`, `clean`, `diff`) are in `dfdu` only.
 
-The app keeps its settings and window size in `gui.ron` in dfdu's state directory, next to the scan history.
+The app reads the same [configuration file](/docs/configuration/) as `dfdu`, except its `[tui]` part. It keeps its theme, panels and window size in `gui.ron` in dfdu's state directory, next to the scan history.

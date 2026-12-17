@@ -1,0 +1,67 @@
+# dfdu configuration. Every line below is commented out and shows the default: remove the `#`
+# of a key to change it. Flags on the command line win over this file, and `--no-config`
+# ignores it. https://dfdu.app/docs/configuration/
+
+# What scans enter. Used by the browser, the desktop app, and dfdu scan, report, diff, dupes
+# and export. dfdu clean ignores both: it enters other filesystems only with the flag.
+[scan]
+
+# Enter other local filesystems (--cross-mounts).
+# cross-mounts = false
+
+# Enter network filesystems (--network). An unreachable server can stall a scan.
+# network = false
+
+# The browser, in the terminal and in the desktop app.
+[browse]
+
+# Never delete anything (--read-only). dfdu clean --yes and dfdu recover --yes refuse too.
+# read-only = false
+
+# When a permanent delete asks you to type "delete": "always", or "once" until dfdu is closed
+# (--confirm-delete). It is always asked for 50 GiB or more, for a folder still being scanned,
+# and as root or an administrator.
+# confirm-delete = "always"
+
+# Sizes shown: "disk" (disk usage) or "apparent".
+# size = "disk"
+
+# Sort by "size", "name", "items" or "modified".
+# sort = "size"
+
+# List hidden files.
+# hidden = true
+
+# Record scans in the history and show what grew since the last one.
+# history = true
+
+# Open the last scan of a folder at once and refresh it in the background.
+# cache = true
+
+# Classify files with the cleanup rules. The Cleanup view is empty without them.
+# rules = true
+
+# Leave smaller files out of the Duplicates view.
+# dupes-min-size = "1M"
+
+# The browser in the terminal only. The desktop app keeps the theme chosen in its menu.
+[tui]
+
+# "auto", "dark", "light", "ansi", "mono", "high-contrast", or the name of a theme file.
+# theme = "auto"
+
+# "auto", "never", "16", "256" or "truecolor". NO_COLOR and FORCE_COLOR win over it.
+# color = "auto"
+
+# How bars are drawn: "unicode" or "ascii". Set, it wins over the theme file's bars.
+# bars = "unicode"
+
+# Capture the mouse. Most terminals then select text with Shift held down.
+# mouse = true
+
+# "items" (items and the change since the last scan), "modified" (those and the date) or
+# "none".
+# columns = "items"
+
+# Animate rows and bars.
+# animations = true

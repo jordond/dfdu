@@ -301,7 +301,7 @@ fn whole_scan_scope(app: &App, view: View, root: &str, space: usize) -> Vec<Span
         Span::styled(WHOLE_SCAN, t.fg_dim),
         Span::styled(truncate_middle(root, rest), t.title),
     ];
-    let note = views::scope_note(view).map(|n| format!(" · {n}"));
+    let note = views::scope_note(view, app.session.dupes.min_size).map(|n| format!(" · {n}"));
     let room_after_root = rest.saturating_sub(Span::raw(root).width());
     if let Some(note) = note.filter(|n| Span::raw(n).width() <= room_after_root) {
         scope.push(Span::styled(note, t.fg_dim));

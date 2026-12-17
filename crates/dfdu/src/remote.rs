@@ -157,6 +157,29 @@ fn decide(
     }
 }
 
+/// A scan on another host, started by [`engine`].
+pub struct Started {
+    pub engine: Engine<NativeBackend>,
+    pub job: JobOptions,
+    /// The root, as the agent resolved it.
+    pub root: HostPath,
+    /// The agent runs as root.
+    pub privileged: bool,
+}
+
+impl Started {
+    /// What the browser opens.
+    pub fn source(self) -> dfdu_tui::Source {
+        dfdu_tui::Source::Remote {
+            engine: self.engine,
+            path: self.root,
+            job: self.job,
+            local: false,
+            elevated: self.privileged,
+        }
+    }
+}
+
 /// An engine scanning on `host` through its agent, classifying with `rules`, the options of
 /// the scan (`job` with what the scan root classifies against), and the root to scan: `root` as
 /// typed, resolved by the agent on its host. `mode` is `--remote-agent`. Reports a failure to
@@ -168,7 +191,7 @@ pub fn engine(
     root: &Path,
     rules: Option<dfdu_engine::RemoteRules>,
     mode: Option<AgentMode>,
-) -> Result<(Engine<NativeBackend>, JobOptions, HostPath), ExitCode> {
+) -> Result<Started, ExitCode> {
     let mode = AgentMode::resolve(mode)?;
     let started = agent_io(host, mode).and_then(|io| {
         Engine::start_remote(
@@ -188,7 +211,12 @@ pub fn engine(
                 class: c.class,
                 ..job
             };
-            Ok((e, job, c.root))
+            Ok(Started {
+                engine: e,
+                job,
+                root: c.root,
+                privileged: c.privileged,
+            })
         }
         Err(e) => {
             eprintln!("dfdu: {host}: {e}");

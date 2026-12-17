@@ -65,6 +65,7 @@ use std::time::Instant;
 
 use clap::Parser;
 
+use dfdu_session::config::Config;
 use dfdu_session::palette::ThemeFile;
 
 use crate::app::Gui;
@@ -84,7 +85,7 @@ fn main() -> ExitCode {
     }
     #[cfg(windows)]
     dfdu_sys::attach_parent_console();
-    let args = args::Args::parse();
+    let mut args = args::Args::parse();
     if args.agent {
         return launch::agent();
     }
@@ -92,7 +93,13 @@ fn main() -> ExitCode {
     if args.helper {
         return helper::serve();
     }
-    let launch = match launch::prepare(&args) {
+    let loaded = if args.no_config {
+        Ok(Config::default())
+    } else {
+        dfdu_session::config::load()
+    };
+    let (config, problem) = launch::configured(&mut args, loaded);
+    let launch = match launch::prepare(&args, &config) {
         Ok(launch) => launch,
         Err(e) => {
             eprintln!("dfdu-gui: {e}");
@@ -111,13 +118,23 @@ fn main() -> ExitCode {
         None => None,
     };
     let pending = Cell::new(Some(launch));
-    let mut result = run(eframe::Renderer::Wgpu, &pending, theme.as_ref());
+    let mut result = run(
+        eframe::Renderer::Wgpu,
+        &pending,
+        theme.as_ref(),
+        problem.as_deref(),
+    );
     if let Err(eframe::Error::Wgpu(e)) = &result {
         // The window was not created: nothing was started yet.
         if let Some(launch) = pending.take() {
             eprintln!("dfdu-gui: wgpu cannot draw here ({e}); using OpenGL");
             pending.set(Some(launch));
-            result = run(eframe::Renderer::Glow, &pending, theme.as_ref());
+            result = run(
+                eframe::Renderer::Glow,
+                &pending,
+                theme.as_ref(),
+                problem.as_deref(),
+            );
         }
     }
     match result {
@@ -130,11 +147,12 @@ fn main() -> ExitCode {
 }
 
 /// Opens the window with `renderer` on the launch in `pending`, which it takes once the window
-/// is created, with the theme `--theme` chose, or else the one chosen last.
+/// is created, with the theme `--theme` chose, or else the one chosen last, and shows `problem`.
 fn run(
     renderer: eframe::Renderer,
     pending: &Cell<Option<Launch>>,
     theme: Option<&(ThemeChoice, Option<ThemeFile>)>,
+    problem: Option<&str>,
 ) -> eframe::Result {
     let mut viewport = egui::ViewportBuilder::default()
         .with_title(NAME)
@@ -168,6 +186,9 @@ fn run(
                 None => theme::saved(&mut prefs.theme, themes.as_deref()),
             };
             let mut gui = Gui::new(launch, prefs, file, themes, &cc.egui_ctx);
+            if let Some(why) = problem {
+                gui.problem = Some(why.into());
+            }
             let picture = std::env::var_os(shot::VAR);
             if picture.is_some() {
                 gui.quiet_updates();

@@ -24,7 +24,7 @@ pub struct RecoverArgs {
     dismiss: Vec<usize>,
     /// Finish and restore. Without it nothing is changed: what would be done is printed.
     #[arg(long)]
-    yes: bool,
+    pub yes: bool,
     /// The journal directory (the default is dfdu's state directory).
     #[arg(long, hide = true)]
     journals: Option<PathBuf>,

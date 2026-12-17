@@ -11,12 +11,14 @@ use dfdu_engine::{Engine, EngineOptions};
 use dfdu_rules::RuleSet;
 use dfdu_scan::classify::ClassOpts;
 use dfdu_scan::{JobOptions, NativeBackend, native_backend};
+use dfdu_session::config::{Config, Defaults};
 use dfdu_session::startup::{self, Opened, Source, StartLocal};
 
 use crate::args::Args;
 use crate::browser::{Browse, Browser};
 
 /// How what the user opens is started.
+#[derive(Default)]
 pub struct Settings {
     pub engine: EngineOptions,
     /// Scans of this machine are recorded in the history.
@@ -24,6 +26,12 @@ pub struct Settings {
     /// Scans classify with the rules (no `--no-rules`): an administrator's scan sends the
     /// rule files to its agent.
     pub rules: bool,
+    /// Scans are opened from the cache, and saved to it.
+    pub cache: bool,
+    /// The mounts every scan enters, on this machine or another.
+    pub job: JobOptions,
+    /// How a browser starts.
+    pub defaults: Defaults,
 }
 
 /// What the window opens, and how.
@@ -35,21 +43,50 @@ pub struct Launch {
     pub admin: bool,
 }
 
-/// What `args` open, as `dfdu` opens them: an imported scan is browsed read-only and recorded
+/// The configuration to use, from what reading its file gave. A file with a mistake may have
+/// meant to say read-only: it is not used, `args` become read-only, and why is for the window
+/// to show.
+pub fn configured(
+    args: &mut Args,
+    loaded: Result<Config, dfdu_session::config::Error>,
+) -> (Config, Option<String>) {
+    match loaded {
+        Ok(config) => (config, None),
+        Err(e) => {
+            eprintln!("dfdu-gui: {e}");
+            args.read_only = true;
+            let why = format!(
+                "Read-only, because the configuration file cannot be used: {e}. Correct it and \
+                 start dfdu again."
+            );
+            (Config::default(), Some(why))
+        }
+    }
+}
+
+/// What `args` open, with `config` for what they do not say, as `dfdu` opens them: an imported scan is browsed read-only and recorded
 /// nowhere; a directory named is opened from its cached scan when there is one.
 ///
 /// # Errors
 ///
 /// The scan read from a file could not be read: the message says why.
-pub fn prepare(args: &Args) -> Result<Launch, String> {
+pub fn prepare(args: &Args, config: &Config) -> Result<Launch, String> {
+    let file = &config.browse;
     let engine = EngineOptions {
-        read_only: args.read_only,
+        read_only: args.read_only || file.read_only == Some(true),
         ..EngineOptions::from_env()
     };
     let settings = Settings {
         engine,
-        record: args.import.is_none(),
-        rules: !args.no_rules,
+        record: args.import.is_none() && file.history != Some(false),
+        rules: !args.no_rules && file.rules != Some(false),
+        cache: file.cache != Some(false),
+        job: JobOptions {
+            cross_mounts: config.scan.cross_mounts == Some(true),
+            network: config.scan.network == Some(true),
+            ..JobOptions::default()
+        },
+        defaults: Defaults::of(file),
     };
     if let Some(file) = &args.import {
         let tree = import(file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -59,10 +96,14 @@ pub fn prepare(args: &Args) -> Result<Launch, String> {
             admin: false,
         });
     }
-    let rules = (!args.no_rules).then(load_rules);
+    let rules = settings.rules.then(load_rules);
     // An administrator's scan is never cached: it sees what the user's own scans do not.
-    let slot = (args.path.as_deref().filter(|_| !args.admin)).and_then(cache_slot);
-    let start = local(rules);
+    let slot = (args
+        .path
+        .as_deref()
+        .filter(|_| !args.admin && settings.cache))
+    .and_then(|path| cache_slot(path, &settings.job));
+    let start = local(rules, settings.job.clone());
     let source = match (args.path.clone(), slot) {
         (Some(path), Some(slot)) => Source::Cached { path, slot, start },
         (path, _) => Source::Local { path, start },
@@ -164,7 +205,7 @@ pub fn elevate(
         }
         dfdu_engine::RemoteRules { files }
     });
-    let opts = settings.engine.clone();
+    let (opts, job) = (settings.engine.clone(), settings.job.clone());
     let ctx = ctx.clone();
     let connect = move || {
         // macOS: the helper in the app bundle; elsewhere through pkexec.
@@ -173,9 +214,7 @@ pub fn elevate(
         #[cfg(not(target_os = "macos"))]
         let io = agent_command().and_then(|agent| dfdu_session::elevate::spawn(&agent));
         let opened = io
-            .and_then(|io| {
-                dfdu_session::elevate::connect(io, &path, rules, opts, JobOptions::default())
-            })
+            .and_then(|io| dfdu_session::elevate::connect(io, &path, rules, opts, job))
             .map(|mut e| {
                 for msg in std::mem::take(&mut e.errors) {
                     eprintln!("dfdu-gui: {msg}");
@@ -242,7 +281,7 @@ pub fn open(
     settings: &Settings,
     ctx: &egui::Context,
 ) -> io::Result<Box<dyn Browse>> {
-    Ok(
+    let mut b: Box<dyn Browse> =
         match startup::open_reusing(source, &settings.engine, settings.record, scanned)? {
             Opened::Native(s) => Box::new(Browser::new(s, ctx)),
             Opened::Imported(s) => {
@@ -250,8 +289,13 @@ pub fn open(
                 b.state_mut().from_file = Some(crate::goto::FROM_FILE);
                 Box::new(b)
             }
-        },
-    )
+        };
+    let s = b.state_mut();
+    settings.defaults.apply(s);
+    // What was typed on one computer, or as one user, says nothing about another: only the
+    // browser of another folder of the same one takes it over (`app::reopen::replaced`).
+    s.word = settings.defaults.word.fresh();
+    Ok(b)
 }
 
 /// The source the start screen opens for `path`: scanned afresh, as a disk chosen in `dfdu`'s
@@ -267,7 +311,10 @@ pub fn picked(path: PathBuf, start: StartLocal) -> Source {
 /// or a folder gone to), as `dfdu PATH` opens it: from its cached scan when there is one, with
 /// the rules unless they are off.
 pub fn reopened(path: PathBuf, settings: &Settings) -> Source {
-    reopened_in(path, settings, dfdu_store::cache::Cache::open_default())
+    let cache = (settings.cache)
+        .then(dfdu_store::cache::Cache::open_default)
+        .flatten();
+    reopened_in(path, settings, cache)
 }
 
 /// [`reopened`] with `cache`: `None` when it is off.
@@ -276,8 +323,8 @@ fn reopened_in(
     settings: &Settings,
     cache: Option<io::Result<dfdu_store::cache::Cache>>,
 ) -> Source {
-    let start = local(settings.rules.then(load_rules));
-    match slot_in(cache, &path) {
+    let start = local(settings.rules.then(load_rules), settings.job.clone());
+    match slot_in(cache, &path, &settings.job) {
         Some(slot) => Source::Cached { path, slot, start },
         None => Source::Local {
             path: Some(path),
@@ -287,16 +334,17 @@ fn reopened_in(
 }
 
 /// Starts engines on this host's files as `dfdu` does: the native backend for the storage the
-/// directory is on, with as many workers as suit it, classifying with `rules`. Mounts are not
-/// entered, and NTFS volumes are listed directory by directory.
-pub fn local(rules: Option<Arc<RuleSet>>) -> StartLocal {
-    Box::new(move |path, opts| start(path, opts, rules))
+/// directory is on, with as many workers as suit it, classifying with `rules` and entering the
+/// mounts `job` says. NTFS volumes are listed directory by directory.
+pub fn local(rules: Option<Arc<RuleSet>>, job: JobOptions) -> StartLocal {
+    Box::new(move |path, opts| start(path, opts, rules, job))
 }
 
 fn start(
     path: &Path,
     opts: EngineOptions,
     rules: Option<Arc<RuleSet>>,
+    job: JobOptions,
 ) -> (Engine<NativeBackend>, JobOptions) {
     let storage = dfdu_sys::storage(path);
     let opts = EngineOptions {
@@ -306,7 +354,7 @@ fn start(
     let engine = Engine::start(native_backend(storage, false), opts);
     let job = JobOptions {
         class: rules.map(|r| ClassOpts::for_root(r, path)),
-        ..JobOptions::default()
+        ..job
     };
     (engine, job)
 }
@@ -322,16 +370,17 @@ fn load_rules() -> Arc<RuleSet> {
     Arc::new(set)
 }
 
-/// Where the scan of `path` is cached; `None` when the cache is off, refused (said on standard
+/// Where the scan of `path` entering the mounts of `job` is cached; `None` when the cache is off, refused (said on standard
 /// error), or `path` is not a directory (the scan then says why).
-fn cache_slot(path: &Path) -> Option<dfdu_store::cache::Slot> {
-    slot_in(dfdu_store::cache::Cache::open_default(), path)
+fn cache_slot(path: &Path, job: &JobOptions) -> Option<dfdu_store::cache::Slot> {
+    slot_in(dfdu_store::cache::Cache::open_default(), path, job)
 }
 
 /// [`cache_slot`] in `cache`: `None` when it is off.
 fn slot_in(
     cache: Option<io::Result<dfdu_store::cache::Cache>>,
     path: &Path,
+    job: &JobOptions,
 ) -> Option<dfdu_store::cache::Slot> {
     let cache = match cache? {
         Ok(cache) => cache,
@@ -340,7 +389,7 @@ fn slot_in(
             return None;
         }
     };
-    let key = dfdu_store::cache::Key::new(path, &JobOptions::default(), false).ok()?;
+    let key = dfdu_store::cache::Key::new(path, job, false).ok()?;
     Some(cache.slot(key))
 }
 
@@ -395,6 +444,7 @@ mod tests {
             engine: EngineOptions::default(),
             record: false,
             rules: false,
+            ..Settings::default()
         };
         let cache = dfdu_store::cache::Cache::at(tmp.path().join("cache"));
         match reopened_in(folder.clone(), &settings, Some(cache)) {
@@ -411,6 +461,75 @@ mod tests {
             Source::Local { path, .. } => assert_eq!(path, Some(folder)),
             _ => panic!("not scanned afresh"),
         }
+    }
+
+    #[test]
+    fn the_configuration_file_sets_what_the_flags_do_not() {
+        use clap::Parser;
+        let args = |a: &[&str]| Args::parse_from(std::iter::once("dfdu-gui").chain(a.to_vec()));
+        let file = |text: &str| Config::parse(text).expect("valid");
+        let plain = prepare(&args(&[]), &Config::default())
+            .expect("prepares")
+            .settings;
+        assert!(plain.record && plain.rules && plain.cache && !plain.engine.read_only);
+        assert!(!plain.job.cross_mounts && !plain.job.network);
+        let set = file(
+            "[scan]\ncross-mounts = true\nnetwork = true\n[browse]\nread-only = true\n\
+             history = false\ncache = false\nrules = false\nhidden = false\n",
+        );
+        let s = prepare(&args(&[]), &set).expect("prepares").settings;
+        assert!(!s.record && !s.rules && !s.cache && s.engine.read_only);
+        assert!(s.job.cross_mounts && s.job.network && s.defaults.hide_hidden);
+        // A scan on this machine enters the mounts, and is cached as one that does.
+        let dir = tempfile::tempdir().expect("temp dir");
+        let (engine, job) = local(None, s.job.clone())(dir.path(), EngineOptions::default());
+        engine.shutdown(std::time::Duration::ZERO);
+        assert!(job.cross_mounts && job.network);
+        let off = file("[browse]\nread-only = false\nrules = true\n");
+        let s = prepare(&args(&["--read-only", "--no-rules"]), &off).expect("prepares");
+        assert!(s.settings.engine.read_only && !s.settings.rules);
+    }
+
+    #[test]
+    fn a_configuration_file_with_a_mistake_makes_the_window_read_only() {
+        use clap::Parser;
+        let tmp = tempfile::tempdir().expect("temp dir");
+        let path = tmp.path().join("config.toml");
+        std::fs::write(&path, "[browse]\nread_only = true\n").expect("write");
+        let mut args = Args::parse_from(["dfdu-gui"]);
+        let (config, why) = configured(&mut args, Config::read(&path));
+        assert!(why.is_some_and(|w| w.contains("read_only")));
+        assert!(
+            prepare(&args, &config)
+                .expect("prepares")
+                .settings
+                .engine
+                .read_only
+        );
+        let mut args = Args::parse_from(["dfdu-gui"]);
+        let (_, why) = configured(&mut args, Ok(Config::default()));
+        assert!(why.is_none() && !args.read_only);
+    }
+
+    #[test]
+    fn each_browser_opened_asks_for_the_word_on_its_own() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let settings = Settings {
+            defaults: Defaults {
+                word: dfdu_session::confirm::WordGate::once(),
+                ..Defaults::default()
+            },
+            ..Settings::default()
+        };
+        let browser = || {
+            let source = picked(dir.path().into(), local(None, JobOptions::default()));
+            open(source, None, &settings, &egui::Context::default()).expect("opened")
+        };
+        let (a, b) = (browser(), browser());
+        assert!(!a.state().word.same(&b.state().word));
+        assert!(!a.state().word.same(&settings.defaults.word));
+        a.shutdown();
+        b.shutdown();
     }
 
     /// The browser of an administrator's scan, from the helper's agent on macOS or pkexec's
@@ -438,6 +557,7 @@ mod tests {
             engine: opts,
             record: false,
             rules: false,
+            ..Settings::default()
         };
         open(e.source(), None, &settings, &egui::Context::default()).expect("opened")
     }
@@ -465,8 +585,9 @@ mod tests {
             engine: EngineOptions::default(),
             record: false,
             rules: false,
+            ..Settings::default()
         };
-        let source = picked(dir.clone(), local(None));
+        let source = picked(dir.clone(), local(None, JobOptions::default()));
         let b = open(source, None, &settings, &egui::Context::default()).expect("opened");
         let above = dfdu_tree::HostPath::local(&top);
         let t0 = std::time::Instant::now();

@@ -18,26 +18,35 @@ _dfdu() {
 '(--disks -f --file)--resume-from=[Open the scan saved in FILE (a snapshot or an ncdu export) at once, and rescan its directory in the background, replacing it when done. A snapshot is rescanned with the mount options it was taken with]:FILE:_files' \
 '(--disks)-f+[Browse a scan saved in FILE (a snapshot, an ncdu JSON export, plain or zstd, or an ncdu binary export from \`ncdu -O\`; \`-\` for stdin), read-only]:FILE:_files' \
 '(--disks)--file=[Browse a scan saved in FILE (a snapshot, an ncdu JSON export, plain or zstd, or an ncdu binary export from \`ncdu -O\`; \`-\` for stdin), read-only]:FILE:_files' \
+'--confirm-delete=[When a permanent delete asks for the word "delete"\: always (the default), or once, until dfdu is closed. Deletes of 50 GiB or more, folders still being scanned, and dfdu run as root always ask]:WHEN:_default' \
 '(--disks -f --file --resume-from)--remote=[Browse PATH on HOST, scanned there by the dfdu agent through ssh (sent there if HOST has none, see --remote-agent) and classified with the rules of this host. The delete keys delete on HOST, unless --read-only; nothing is recorded in the history]:HOST:_default' \
 '--remote-agent=[How to start the agent on HOST\: auto (an installed dfdu that speaks this one'\''s protocol, else one sent earlier, else send this version'\''s, asking first), installed, or upload (send one without asking) \[default\: auto, or DFDU_REMOTE_AGENT\]]:HOW:((auto\:"The installed dfdu if it speaks this one'\''s protocol, else one sent earlier, else send one (asking first)"
 installed\:"The dfdu installed on the host, as \`ssh HOST dfdu agent\`"
 upload\:"One sent earlier, else send one, without asking"))' \
 '--type=[Show only files of these types or extensions, comma-separated\: \`video,audio,.iso\` (\`t\` in the browser changes it)]:TYPES:_default' \
-'--theme=[Colour theme\: auto, dark, light, ansi (the terminal'\''s own 16 colours), mono, high-contrast, or NAME for the theme file NAME.toml in dfdu/themes in the configuration directory. auto asks the terminal for its background colour at start (up to 1 s if it does not answer) and picks dark or light, or ansi when the colour is unknown]:THEME:_default' \
-'--color=[Colours\: auto (from the terminal and NO_COLOR), never, 16, 256 or truecolor. A level given here is used even when NO_COLOR is set]:WHEN:_default' \
+'--theme=[Colour theme\: auto, dark, light, ansi (the terminal'\''s own 16 colours), mono, high-contrast, or NAME for the theme file NAME.toml in dfdu/themes in the configuration directory. auto asks the terminal for its background colour at start (up to 1 s if it does not answer) and picks dark or light, or ansi when the colour is unknown \[default\: auto\]]:THEME:_default' \
+'--color=[Colours\: auto (from the terminal and NO_COLOR), never, 16, 256 or truecolor. A level given here is used even when NO_COLOR is set \[default\: auto\]]:WHEN:_default' \
 '--bars=[Bars\: unicode (eighth blocks, the default) or ascii (# and =, for terminals and fonts without block characters). Overrides the theme file'\''s \`bars\`]:STYLE:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-rules[Do not classify entries\: no categories, no cleanup candidates]' \
 '()--disks[Choose a disk to browse from the mounted filesystems]' \
 '--read-only[Never delete anything\: the browser leaves out its delete keys and runs cleanup commands only as dry runs]' \
+'--no-read-only[Allow deleting although the configuration file says read-only]' \
 '--no-history[Do not record the scan in the history, nor show what grew since the last one]' \
+'--history[Record the scan although the configuration file turns the history off]' \
 '--no-cache[Scan PATH afresh\: do not open its cached scan, nor save this one (\`DFDU_CACHE=0\` turns the cache off for good). Without it, the browser opens the last complete scan of PATH at once, if one is cached, and brings it up to date in the background; scans that take 3 s or more are cached for 14 days (\`dfdu cache list\`)]' \
+'--cache[Use the scan cache although the configuration file turns it off (not over \`DFDU_CACHE=0\`)]' \
+'--rules[Classify entries although the configuration file turns the rules off]' \
 '--no-mouse[Do not capture the mouse (click to select, double-click to open, wheel to scroll). While it is captured, most terminals select text with Shift held down]' \
+'--mouse[Capture the mouse although the configuration file turns it off]' \
 '--debug-stats[Start with the debug panel open, and print its numbers when the browser exits]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '-V[Print version]' \
@@ -69,10 +78,12 @@ upload\:"One sent earlier, else send one, without asking"))' \
 '--backend=[Filesystem access\: \`native\` (the fastest for this system) or \`portable\` (std\:\:fs, the reference the native backends are tested against)]:BACKEND:(native portable)' \
 '(--like-du)--apparent[Show apparent sizes instead of disk usage]' \
 '--like-du[Count data shared between files (btrfs snapshots, reflinks, APFS clones) once per file, as du does, instead of once]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
 '--no-rules[Do not classify entries\: no categories, no cleanup candidates]' \
 '--by-type[After the tree, print disk usage by file type and the largest extensions]' \
@@ -80,6 +91,7 @@ upload\:"One sent earlier, else send one, without asking"))' \
 '--errors[List every entry that could not be read, with the reason]' \
 '--no-history[Do not record the scan in the history (\`dfdu diff\`, \`dfdu history\`)]' \
 '--debug-stats[Print pipeline counters and applier timing (lock hold and wait) after the scan]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::path:_files' \
@@ -87,6 +99,7 @@ upload\:"One sent earlier, else send one, without asking"))' \
 ;;
 (disks)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -100,11 +113,14 @@ _arguments "${_arguments_options[@]}" : \
 '--fail-above=[Exit with code 4 when the matches listed, protected ones left out, add up to more than this (\`5GiB\`), for CI]:SIZE:_default' \
 '--format=[Output\: table or json (schema/report.v1.json)]:FORMAT:(table json)' \
 '--threads=[Worker threads]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::path:_files' \
@@ -124,11 +140,14 @@ _arguments "${_arguments_options[@]}" : \
 '--allow-commands[Run the owning tool'\''s cleanup command for matches cleaned up that way (\`docker system prune\`, \`go clean -cache\`). Without it they are skipped]' \
 '(--restore-staged)--finish-staged[First delete what earlier sessions left staged (\`dfdu recover\` lists it)]' \
 '--restore-staged[First put back what earlier sessions left staged]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::path:_files' \
@@ -142,11 +161,14 @@ _arguments "${_arguments_options[@]}" : \
 '--min-change=[Leave out changes smaller than this (\`1M\`, \`500K\`)]:SIZE:_default' \
 '--format=[Output\: table or json (schema/diff.v1.json)]:FORMAT:(table json)' \
 '--threads=[Worker threads]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '*::paths -- A directory, scanned now and compared with its last recorded scan; or two files (a snapshot or an ncdu export each), the older first:_files' \
@@ -154,6 +176,7 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (history)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::path -- Only scans of this directory:_files' \
@@ -165,11 +188,14 @@ _arguments "${_arguments_options[@]}" : \
 '--format=[Output\: table or json (schema/dupes.v1.json)]:FORMAT:(table json)' \
 '--top=[Groups to print, the most space to free first \[default\: all\]]:TOP:_default' \
 '--threads=[Threads reading files \[default\: 4; 1 on spinning disks\]]:THREADS:_default' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 '::path:_files' \
@@ -187,11 +213,14 @@ installed\:"The dfdu installed on the host, as \`ssh HOST dfdu agent\`"
 upload\:"One sent earlier, else send one, without asking"))' \
 '(--snapshot)--compress[Compress with zstd (ncdu reads it with \`-f\`; dfdu recognises it on import)]' \
 '--snapshot[Write dfdu'\''s own snapshot format instead (lossless, checked, compressed; for \`dfdu -f\` and \`--resume-from\`, not for ncdu)]' \
-'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
-'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it)]' \
+'-x[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
+'--one-file-system[Stay on the filesystem of the scanned directory (the default; overrides --cross-mounts and --network given before it, and what the configuration file says)]' \
 '--cross-mounts[Descend into other local filesystems (disks, tmpfs)]' \
+'--no-cross-mounts[Do not descend into other local filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--network[Descend into network filesystems (NFS, SMB, sshfs and other FUSE network mounts); with or without --cross-mounts]' \
+'--no-network[Do not descend into network filesystems although the configuration file says so (it never does for \`dfdu clean\`)]' \
 '--mft[Windows, as administrator\: read each NTFS volume'\''s master file table instead of listing its directories, which is much faster on large volumes. Volumes whose table cannot be read are listed as usual]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \
 '::path:_files' \
@@ -205,6 +234,7 @@ _arguments "${_arguments_options[@]}" : \
 '--apparent[Show apparent sizes instead of disk usage]' \
 '--by-type[After the tree, print disk usage by file type and the largest extensions]' \
 '--bytes[Print only the root total in bytes]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':file -- The export (`-` for stdin):_files' \
@@ -217,12 +247,14 @@ _arguments "${_arguments_options[@]}" : \
 '*--dismiss=[Close these interrupted items\: nothing is done on disk]:N:_default' \
 '--journals=[The journal directory (the default is dfdu'\''s state directory)]:JOURNALS:_files' \
 '--yes[Finish and restore. Without it nothing is changed\: what would be done is printed]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (cache)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ":: :_dfdu__subcmd__cache_commands" \
@@ -237,12 +269,14 @@ _arguments "${_arguments_options[@]}" : \
         case $line[1] in
             (list)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (clear)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -279,8 +313,82 @@ esac
     ;;
 esac
 ;;
+(config)
+_arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
+'-h[Print help]' \
+'--help[Print help]' \
+":: :_dfdu__subcmd__config_commands" \
+"*::: :->config" \
+&& ret=0
+
+    case $state in
+    (config)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:dfdu-config-command-$line[1]:"
+        case $line[1] in
+            (init)
+_arguments "${_arguments_options[@]}" : \
+'--force[Replace the file if there is one]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(path)
+_arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+":: :_dfdu__subcmd__config__subcmd__help_commands" \
+"*::: :->help" \
+&& ret=0
+
+    case $state in
+    (help)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:dfdu-config-help-command-$line[1]:"
+        case $line[1] in
+            (init)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(path)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(help)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
+        esac
+    ;;
+esac
+;;
 (man)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':dir:_files' \
@@ -290,12 +398,14 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--check[Only check whether a newer release is out; change nothing]' \
 '(--check)--force[Install the latest release even when this build is as new (to repair a copy)]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
 ;;
 (completions)
 _arguments "${_arguments_options[@]}" : \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 ':shell:(bash elvish fish powershell zsh)' \
@@ -305,6 +415,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--threads=[Worker threads]:THREADS:_default' \
 '--protocols[Print the protocol versions this agent speaks (\`MIN MAX\`) and exit]' \
+'--no-config[Ignore the configuration file (\`dfdu config path\`), as an empty \`DFDU_CONFIG\` does. After a command'\''s name\: \`dfdu scan --no-config\`]' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
@@ -385,6 +496,34 @@ _arguments "${_arguments_options[@]}" : \
     ;;
 esac
 ;;
+(config)
+_arguments "${_arguments_options[@]}" : \
+":: :_dfdu__subcmd__help__subcmd__config_commands" \
+"*::: :->config" \
+&& ret=0
+
+    case $state in
+    (config)
+        words=($line[1] "${words[@]}")
+        (( CURRENT += 1 ))
+        curcontext="${curcontext%:*:*}:dfdu-help-config-command-$line[1]:"
+        case $line[1] in
+            (init)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(path)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+(show)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
+        esac
+    ;;
+esac
+;;
 (man)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -428,6 +567,7 @@ _dfdu_commands() {
 'import:Read a scan in ncdu'\''s JSON format and print a summary (\`dfdu -f FILE\` browses it)' \
 'recover:List what earlier sessions left unfinished (staged items, interrupted deletes), and finish, restore or dismiss them' \
 'cache:List or clear the scans the browser cached, which it opens at once next time' \
+'config:Write, find or show the configuration file, which holds defaults for these options' \
 'man:Write man pages (dfdu.1 and one per command) into DIR, for packagers' \
 'update:Check for a newer release of dfdu and install it over this one (checked against its published SHA-256). A dfdu installed with Homebrew, Nix, Scoop, winget or a system package manager is left to it\: the command to update it is printed instead' \
 'completions:Print a shell completion script (bash, zsh, fish, elvish, powershell)' \
@@ -494,6 +634,61 @@ _dfdu__subcmd__completions_commands() {
     local commands; commands=()
     _describe -t commands 'dfdu completions commands' commands "$@"
 }
+(( $+functions[_dfdu__subcmd__config_commands] )) ||
+_dfdu__subcmd__config_commands() {
+    local commands; commands=(
+'init:Write a configuration file with every setting at its default, commented out' \
+'path:Print where the configuration file is' \
+'show:Print every setting in force and where it comes from' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'dfdu config commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__help_commands] )) ||
+_dfdu__subcmd__config__subcmd__help_commands() {
+    local commands; commands=(
+'init:Write a configuration file with every setting at its default, commented out' \
+'path:Print where the configuration file is' \
+'show:Print every setting in force and where it comes from' \
+'help:Print this message or the help of the given subcommand(s)' \
+    )
+    _describe -t commands 'dfdu config help commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__help__subcmd__help_commands] )) ||
+_dfdu__subcmd__config__subcmd__help__subcmd__help_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config help help commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__help__subcmd__init_commands] )) ||
+_dfdu__subcmd__config__subcmd__help__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config help init commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__help__subcmd__path_commands] )) ||
+_dfdu__subcmd__config__subcmd__help__subcmd__path_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config help path commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__help__subcmd__show_commands] )) ||
+_dfdu__subcmd__config__subcmd__help__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config help show commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__init_commands] )) ||
+_dfdu__subcmd__config__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config init commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__path_commands] )) ||
+_dfdu__subcmd__config__subcmd__path_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config path commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__config__subcmd__show_commands] )) ||
+_dfdu__subcmd__config__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu config show commands' commands "$@"
+}
 (( $+functions[_dfdu__subcmd__diff_commands] )) ||
 _dfdu__subcmd__diff_commands() {
     local commands; commands=()
@@ -528,6 +723,7 @@ _dfdu__subcmd__help_commands() {
 'import:Read a scan in ncdu'\''s JSON format and print a summary (\`dfdu -f FILE\` browses it)' \
 'recover:List what earlier sessions left unfinished (staged items, interrupted deletes), and finish, restore or dismiss them' \
 'cache:List or clear the scans the browser cached, which it opens at once next time' \
+'config:Write, find or show the configuration file, which holds defaults for these options' \
 'man:Write man pages (dfdu.1 and one per command) into DIR, for packagers' \
 'update:Check for a newer release of dfdu and install it over this one (checked against its published SHA-256). A dfdu installed with Homebrew, Nix, Scoop, winget or a system package manager is left to it\: the command to update it is printed instead' \
 'completions:Print a shell completion script (bash, zsh, fish, elvish, powershell)' \
@@ -568,6 +764,30 @@ _dfdu__subcmd__help__subcmd__clean_commands() {
 _dfdu__subcmd__help__subcmd__completions_commands() {
     local commands; commands=()
     _describe -t commands 'dfdu help completions commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__help__subcmd__config_commands] )) ||
+_dfdu__subcmd__help__subcmd__config_commands() {
+    local commands; commands=(
+'init:Write a configuration file with every setting at its default, commented out' \
+'path:Print where the configuration file is' \
+'show:Print every setting in force and where it comes from' \
+    )
+    _describe -t commands 'dfdu help config commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__help__subcmd__config__subcmd__init_commands] )) ||
+_dfdu__subcmd__help__subcmd__config__subcmd__init_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu help config init commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__help__subcmd__config__subcmd__path_commands] )) ||
+_dfdu__subcmd__help__subcmd__config__subcmd__path_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu help config path commands' commands "$@"
+}
+(( $+functions[_dfdu__subcmd__help__subcmd__config__subcmd__show_commands] )) ||
+_dfdu__subcmd__help__subcmd__config__subcmd__show_commands() {
+    local commands; commands=()
+    _describe -t commands 'dfdu help config show commands' commands "$@"
 }
 (( $+functions[_dfdu__subcmd__help__subcmd__diff_commands] )) ||
 _dfdu__subcmd__help__subcmd__diff_commands() {

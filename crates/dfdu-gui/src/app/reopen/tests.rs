@@ -58,7 +58,10 @@ fn target(path: &str) -> Target {
 }
 
 fn start() -> Back {
-    Back::Start(Start::new(&egui::Context::default()), launch::local(None))
+    Back::Start(
+        Start::new(&egui::Context::default()),
+        launch::local(None, dfdu_scan::JobOptions::default()),
+    )
 }
 
 #[test]
@@ -73,6 +76,28 @@ fn a_scan_is_opened_the_way_the_browser_s_own_was() {
         "the same computer, port and key, another folder"
     );
     assert_eq!(plan(&Origin::Imported, &path), Plan::FromFile);
+}
+
+#[test]
+fn the_word_typed_counts_for_another_folder_and_not_from_the_start_screen() {
+    use dfdu_session::confirm::WordGate;
+    let gate = WordGate::once();
+    let (mut old, _) = fake();
+    old.state_mut().word = gate.clone();
+    let (mut new, _) = fake();
+    new.state_mut().word = gate.fresh();
+    let mut screen = replaced(Ok(new), Origin::Local, Some((old, Origin::Local)));
+    let Screen::Browse(b, _) = &mut screen else {
+        panic!("not the new browser");
+    };
+    assert!(b.state().word.same(&gate), "typed there, it counts here");
+
+    let (mut new, _) = fake();
+    new.state_mut().word = gate.fresh();
+    let Screen::Browse(b, _) = replaced(Ok(new), Origin::Local, None) else {
+        panic!("not the new browser");
+    };
+    assert!(!b.state().word.same(&gate));
 }
 
 #[test]

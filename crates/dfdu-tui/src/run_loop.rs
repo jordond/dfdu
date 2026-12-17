@@ -111,7 +111,9 @@ where
     B: dfdu_scan::Backend,
 {
     let mut app = App::with_options(&ui, Instant::now());
-    motion::start(&mut app);
+    if ui.animations {
+        motion::start(&mut app);
+    }
     if ui.debug {
         debug::toggle(&mut app);
     }

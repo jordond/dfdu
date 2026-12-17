@@ -297,7 +297,7 @@ fn the_whole_scan_scope_drops_the_note_then_the_root() {
             .map(|s| s.content.as_ref())
             .collect()
     };
-    let note = views::scope_note(View::Duplicates).unwrap_or_default();
+    let note = views::scope_note(View::Duplicates, app.session.dupes.min_size).unwrap_or_default();
     let full = format!("{WHOLE_SCAN}/srv/data · {note}");
     let room = Span::raw(&full).width();
     assert_eq!(scope("/srv/data", room), full);

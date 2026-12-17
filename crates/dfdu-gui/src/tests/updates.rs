@@ -12,7 +12,7 @@ fn start(dir: &std::path::Path) -> Launch {
     Launch {
         source: Source::Local {
             path: None,
-            start: launch::local(None),
+            start: launch::local(None, dfdu_scan::JobOptions::default()),
         },
         ..local(dir, true, None)
     }

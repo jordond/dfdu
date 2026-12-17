@@ -413,6 +413,8 @@ pub struct Opened {
     pub job: JobOptions,
     /// Problems with the rules, as the agent found them.
     pub errors: Vec<String>,
+    /// The agent runs as root.
+    pub privileged: bool,
 }
 
 /// Starts an engine scanning `root` (as typed: the agent resolves it on its host) through the
@@ -438,6 +440,7 @@ pub fn open(
             ..job
         },
         errors: c.errors,
+        privileged: c.privileged,
     })
 }
 
@@ -450,7 +453,7 @@ impl Opened {
             path: self.path,
             job: self.job,
             local: false,
-            elevated: false,
+            elevated: self.privileged,
         }
     }
 }
