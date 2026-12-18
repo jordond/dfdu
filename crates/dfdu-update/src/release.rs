@@ -108,9 +108,7 @@ pub mod net {
             .tls_config(
                 TlsConfig::builder()
                     .root_certs(RootCerts::PlatformVerifier)
-                    .unversioned_rustls_crypto_provider(Arc::new(
-                        rustls::crypto::ring::default_provider(),
-                    ))
+                    .unversioned_rustls_crypto_provider(Arc::new(ring_provider()))
                     .build(),
             )
             .https_only(url.starts_with("https://"))
@@ -133,6 +131,13 @@ pub mod net {
             .timeout_per_read(Some(Duration::from_secs(60)))
             .build()
             .into()
+    }
+
+    /// ring's rustls provider: classical key exchange only. rustls deprecates it for lacking
+    /// post-quantum key exchange; aws-lc-rs has that but needs a C toolchain in every build.
+    #[allow(deprecated)]
+    fn ring_provider() -> rustls::crypto::CryptoProvider {
+        rustls::crypto::ring::default_provider()
     }
 
     fn error(url: &str, e: ureq::Error) -> io::Error {
