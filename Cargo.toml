@@ -116,9 +116,9 @@ dfdu-hangfs = { path = "crates/dfdu-hangfs" }
 # family is pinned exactly and upgraded on purpose. Renderers: wgpu, and glow (OpenGL) when wgpu
 # finds no adapter. `persistence` keeps the window's size and the GUI's settings between runs.
 eframe = { version = "=0.38.1", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "persistence", "wayland", "wgpu", "x11"] }
-egui = { version = "=0.37.0", default-features = false }
-egui_extras = { version = "=0.37.0", default-features = false }
-egui_kittest = "=0.37.0"
+egui = { version = "=0.38.1", default-features = false }
+egui_extras = { version = "=0.38.1", default-features = false }
+egui_kittest = "=0.38.1"
 # The folder picker: the system's dialog, through the XDG desktop portal on Linux (no GTK).
 rfd = { version = "=0.18.0", default-features = false, features = ["xdg-portal"] }
 # Only to load Wayland's library at run time, as eframe's default features do, so a Linux build
