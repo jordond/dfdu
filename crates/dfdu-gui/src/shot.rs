@@ -77,8 +77,8 @@ impl Shot {
         let close = ctx.clone();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(
             egui::ScreenshotCallback::new(move |img| {
-                let mut out = format!("P6 {} {} 255\n", img.size[0], img.size[1]).into_bytes();
-                for c in &img.pixels {
+                let mut out = format!("P6 {} {} 255\n", img.width(), img.height()).into_bytes();
+                for c in img.pixels() {
                     out.extend_from_slice(&[c.r(), c.g(), c.b()]);
                 }
                 if let Err(e) = std::fs::write(&path, out) {

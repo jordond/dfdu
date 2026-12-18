@@ -83,6 +83,11 @@
       "matchPackageNames": ["/^gix-/"]
     },
     {
+      "description": "eframe pins the egui it was built against: egui, egui_extras and egui_kittest must move with it",
+      "groupName": "egui",
+      "matchPackageNames": ["eframe", "/^egui/"]
+    },
+    {
       "groupName": "test tooling",
       "matchPackageNames": ["insta", "tempfile", "loom"]
     },

@@ -230,11 +230,12 @@ pub fn visuals(
     v.extreme_bg_color = chrome.raised;
     v.text_edit_bg_color = Some(chrome.raised);
     v.faint_bg_color = chrome.hover;
-    v.code_bg_color = chrome.hover;
+    v.code.bg_color = chrome.hover;
     v.hyperlink_color = hyperlink;
     v.selection.bg_fill = cursor.1;
     v.selection.stroke = Stroke::new(1.0, focus);
-    v.striped = false;
+    v.grid.striped = false;
+    v.table.striped = false;
     v.button_frame = true;
     v.indent_has_left_vline = false;
     let w = &mut v.widgets;
