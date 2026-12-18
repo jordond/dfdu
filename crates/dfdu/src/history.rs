@@ -116,6 +116,8 @@ struct Side {
     source: String,
     at: Option<i64>,
     sizes: SizeMap,
+    /// Read errors are available only for a scan made now, and only needed for JSON.
+    errors: Option<Vec<Map<String, Value>>>,
 }
 
 fn side_json(s: &Side) -> Value {
@@ -137,6 +139,7 @@ fn file_side(path: &Path, depth: usize) -> Result<(Side, PathBuf), ExitCode> {
             source: path.display().to_string(),
             at: None,
             sizes,
+            errors: None,
         },
         root,
     ))
@@ -161,7 +164,7 @@ pub fn diff(args: &DiffArgs) -> Result<ExitCode, ExitCode> {
         .take(args.top)
         .collect();
     if args.format == ReportFormat::Json {
-        written(print_json(&old, &new, &root, total.as_ref(), &shown))?;
+        written(print_json(&old, new, &root, total.as_ref(), &shown))?;
     } else {
         print_out(|w| print_table(w, &old, &new, &root, total.as_ref(), &shown))?;
     }
@@ -206,6 +209,7 @@ fn scan_and_base(args: &DiffArgs) -> Result<(Side, Side, PathBuf, usize, bool), 
             source: "scan".into(),
             at: Some(now_secs()),
             sizes: history::rows(&m.tree, root_ix),
+            errors: (args.format == ReportFormat::Json).then(|| js::errors(m, root_ix)),
         };
         record(m, root_ix, &key, started);
         Some((root, base, new, partial))
@@ -236,6 +240,7 @@ fn scan_and_base(args: &DiffArgs) -> Result<(Side, Side, PathBuf, usize, bool), 
         source: "history".into(),
         at: Some(base.finished_at),
         sizes,
+        errors: None,
     };
     Ok((old, new, root, history::KEEP_DEPTH, partial))
 }
@@ -342,19 +347,19 @@ fn change_json(root: &Path, c: &Change) -> Value {
 
 fn print_json(
     old: &Side,
-    new: &Side,
+    new: Side,
     root: &Path,
     total: Option<&Change>,
     shown: &[&Change],
 ) -> std::io::Result<()> {
     let mut doc = js::document(&HostPath::local(root));
     doc.insert("old".into(), side_json(old));
-    doc.insert("new".into(), side_json(new));
+    doc.insert("new".into(), side_json(&new));
     let get = |s: &Side| s.sizes.get(&b""[..]).copied();
     let t = total.cloned().unwrap_or(Change {
         path: vec![],
         old: get(old),
-        new: get(new),
+        new: get(&new),
     });
     doc.insert("total".into(), change_json(root, &t));
     doc.insert(
@@ -365,5 +370,8 @@ fn print_json(
             .collect::<Vec<_>>()
             .into(),
     );
+    if let Some(errors) = new.errors {
+        doc.insert("errors".into(), errors.into());
+    }
     js::print(doc)
 }

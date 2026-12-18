@@ -150,7 +150,7 @@ fn subtree(
 }
 
 /// Every entry that could not be read.
-fn errors(m: &Model, root: Ix) -> Vec<Map<String, Value>> {
+pub fn errors(m: &Model, root: Ix) -> Vec<Map<String, Value>> {
     let list = dfdu_engine::errors(&m.tree, root, usize::MAX);
     list.items
         .iter()
