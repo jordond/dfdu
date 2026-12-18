@@ -96,6 +96,7 @@ pub mod net {
     //! HTTP through ureq: the system's trusted certificates and the proxy in the environment.
 
     use std::io;
+    use std::sync::Arc;
     use std::time::Duration;
 
     use ureq::tls::{RootCerts, TlsConfig};
@@ -107,6 +108,9 @@ pub mod net {
             .tls_config(
                 TlsConfig::builder()
                     .root_certs(RootCerts::PlatformVerifier)
+                    .unversioned_rustls_crypto_provider(Arc::new(
+                        rustls::crypto::ring::default_provider(),
+                    ))
                     .build(),
             )
             .https_only(url.starts_with("https://"))
