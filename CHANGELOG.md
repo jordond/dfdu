@@ -2,6 +2,18 @@
 
 Notable changes to dfdu, newest first. Generated from the commits by git-cliff and edited by hand.
 
+## [0.6.4] - 2026-12-18
+
+### Added
+
+- Read defaults from a configuration file ([#127](https://github.com/jordond/dfdu/pull/127)). `dfdu config init`, `path` and `show` write, find and print it. A flag wins over an environment variable, which wins over the file. `--no-config` ignores it and `DFDU_CONFIG` names another one. Switches that had only one direction get an opposite, such as `--no-cross-mounts`. The terminal browser and the desktop app read the same file.
+- `confirm-delete = "once"` (or `--confirm-delete once`) asks for the word `delete` only for the first permanent delete until dfdu is closed. It is still asked for 50 GiB or more, folders still being scanned, and scans run as root or an administrator ([#127](https://github.com/jordond/dfdu/pull/127))
+- **cli:** include read errors from the new scan in diff JSON ([#126](https://github.com/jordond/dfdu/pull/126))
+
+### Fixed
+
+- macOS: protect dfdu's own configuration folder, `~/.config/dfdu`, from deletion ([#127](https://github.com/jordond/dfdu/pull/127))
+
 ## [0.6.3] - 2026-12-14
 
 ### Fixed

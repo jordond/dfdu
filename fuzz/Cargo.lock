@@ -375,7 +375,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-clean"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crc32c",
  "crossbeam-channel",
@@ -392,7 +392,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-dupes"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "dfdu-sys",
  "dfdu-tree",
@@ -403,7 +403,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-engine"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crc32c",
  "crossbeam-channel",
@@ -438,7 +438,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-rules"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "dfdu-tree",
  "serde",
@@ -447,7 +447,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-scan"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crossbeam-deque",
  "dfdu-rules",
@@ -462,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-session"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crossbeam-channel",
  "dfdu-dupes",
@@ -483,7 +483,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-store"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crc32c",
  "dfdu-scan",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-sys"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "block2",
  "dfdu-tree",
@@ -515,7 +515,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-tree"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "fixedbitset",
  "os_str_bytes",
@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-tui"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "crossbeam-channel",
  "dfdu-dupes",
@@ -543,7 +543,7 @@ dependencies = [
 
 [[package]]
 name = "dfdu-update"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "dfdu-sys",
  "hex",
@@ -1547,12 +1547,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "percent-encoding"
-version = "2.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
-
-[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1817,9 +1811,9 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 
 [[package]]
 name = "serde"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4148590afebada386688f18773da617792bf2ef03ffc1e4cbd2b1d45b023e0ba"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -1827,18 +1821,18 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67dca2c9c51e58a4791a4b1ed58308b39c64224d349a935ab5039aa360942a48"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.229"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1847,9 +1841,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa",
  "memchr",
@@ -2015,9 +2009,9 @@ dependencies = [
 
 [[package]]
 name = "tachyonfx"
-version = "0.25.2"
+version = "0.25.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e74555389c0a1c1c20e302994dc6eb478ab8754472b944b79a6558d44f33be3"
+checksum = "273909055794ad68089f308ea384c86b788b500e4a314668dc230ac366d5115b"
 dependencies = [
  "bon",
  "compact_str 0.10.0",
@@ -2212,21 +2206,17 @@ dependencies = [
 
 [[package]]
 name = "trash"
-version = "5.4.0"
+version = "5.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7363f9516b65bd2e855f4e6c3338b1a98efc2773c25349c958908897e1170ded"
+checksum = "9e1720ba5e47e99caccf9c4ffa27fff6721ef3739be724bca9f1cff22e6a4e79"
 dependencies = [
  "jiff",
  "libc",
  "log",
  "objc2",
  "objc2-foundation",
- "once_cell",
- "percent-encoding",
- "scopeguard",
  "urlencoding",
  "windows",
- "windows-core 0.62.2",
 ]
 
 [[package]]
