@@ -26,9 +26,9 @@ concurrency:
 
 env:
   # renovate: datasource=npm depName=bun
-  BUN_VERSION: "1.4.5"
+  BUN_VERSION: "1.5.0"
   # renovate: datasource=npm depName=wrangler
-  WRANGLER_VERSION: "4.169.1"
+  WRANGLER_VERSION: "4.177.0"
 
 defaults:
   run:
@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 0
       - &node
         name: Install Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: website/.node-version
       - &bun
