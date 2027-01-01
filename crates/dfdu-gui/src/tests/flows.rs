@@ -3,16 +3,28 @@
 //! the undo) or delete for good inside a temporary directory; the Trash's dialog is opened and
 //! cancelled, so the system's Trash is never touched.
 
+use dfdu_session::palette::Token;
 use egui::Key;
 use egui_kittest::kittest::{NodeT, Queryable};
 
 use super::{
     close, files, harness, local, scan_done, selected, settle, shown, shown_part, state, until,
 };
+use crate::theme::Colors;
 
 /// Whether the button named `label` is disabled.
 fn disabled(h: &egui_kittest::Harness<super::Window>, label: &str) -> bool {
     h.get_by_label(label).accesskit_node().is_disabled()
+}
+
+/// Whether the theme's focus stroke surrounds the named button.
+fn has_focus_ring(h: &egui_kittest::Harness<super::Window>, label: &str) -> bool {
+    let button = h.get_by_label(label).rect();
+    let focus = Colors::new(h.ctx.theme(), None).fg(Token::BorderFocus);
+    h.output().shapes.iter().any(|s| {
+        matches!(&s.shape, egui::Shape::Rect(r)
+            if r.stroke.color == focus && r.rect.contains_rect(button))
+    })
 }
 
 #[test]
@@ -39,6 +51,9 @@ fn scan_browse_mark_stage_and_undo() {
             && shown_part(h, "Frees about")
             && h.get_by_label("Cancel").is_focused()
     });
+    settle(&mut h);
+    assert!(has_focus_ring(&h, "Cancel"));
+    assert!(!has_focus_ring(&h, "Move to Trash"));
     h.key_press(Key::Enter);
     until(&mut h, "the dialog to close", |h| {
         state(h).confirm.is_none()
@@ -51,6 +66,11 @@ fn scan_browse_mark_stage_and_undo() {
         shown(h, "Move big.bin to the Trash?")
     });
     settle(&mut h);
+    h.key_press(Key::ArrowRight);
+    settle(&mut h);
+    assert!(h.get_by_label("Move to Trash").is_focused());
+    assert!(has_focus_ring(&h, "Move to Trash"));
+    assert!(!has_focus_ring(&h, "Cancel"));
     h.get_by_label("Stage, then delete").click();
     until(&mut h, "staging", |h| {
         shown(h, "Stage big.bin for deletion?")

@@ -59,6 +59,16 @@ pub enum Kind {
     Danger,
 }
 
+/// The keyboard focus ring, with a gap so it stands out against a filled control.
+fn focus_ring(ui: &Ui, colors: &Colors, rect: Rect, radius: u8) {
+    ui.painter().rect_stroke(
+        rect.expand(3.0),
+        CornerRadius::same(radius + 3),
+        Stroke::new(2.0, colors.fg(Token::BorderFocus)),
+        StrokeKind::Outside,
+    );
+}
+
 /// A button `text` of `kind`, 28 high, with the key `key` in a cap on its right.
 pub fn button(
     ui: &mut Ui,
@@ -91,6 +101,9 @@ pub fn button(
         b = b.right_text(mono_bold(key, 11.0).color(cap));
     }
     let r = ui.add_enabled(enabled, b);
+    if r.has_focus() {
+        focus_ring(ui, colors, r.rect, RADIUS_MD);
+    }
     if key.is_some() {
         // Named by its text alone: the key is a hint.
         r.widget_info(|| WidgetInfo::labeled(egui::Role::Button, enabled, text));
@@ -229,13 +242,7 @@ pub fn switch(ui: &mut Ui, colors: &Colors, on: &mut bool, name: &str) -> Respon
     };
     p.circle_filled(pos2(x, rect.center().y), 7.5, knob);
     if r.has_focus() {
-        let ring = rect.expand(3.0);
-        p.rect_stroke(
-            ring,
-            CornerRadius::same(15),
-            Stroke::new(2.0, colors.fg(Token::BorderFocus)),
-            StrokeKind::Outside,
-        );
+        focus_ring(ui, colors, rect, 12);
     }
     r
 }
