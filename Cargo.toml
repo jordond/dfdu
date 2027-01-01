@@ -57,7 +57,7 @@ twox-hash = { version = "2.1.5", default-features = false, features = ["std", "x
 sha2 = "0.11.3"
 # Not `rustls`, which bundles webpki-roots and aws-lc-rs: certificates come from the platform
 # verifier only, and the crypto provider is ring, set on the agent from the `rustls` below.
-ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+ureq = { version = "3.6.1", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 # Only for ring's crypto provider, handed to ureq. Keep the version ureq depends on.
 rustls = { version = "0.23.49", default-features = false, features = ["ring", "std"] }
 lzma-rust2 = { version = "0.26.1", default-features = false, features = ["std", "xz"] }
@@ -79,8 +79,8 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 ruzstd = "0.9.1"
 fixedbitset = "0.5.9"
 tempfile = "3.27.0"
-rustix = { version = "1.1.6", features = ["fs", "process"] }
-libc = "0.2.191"
+rustix = { version = "1.1.7", features = ["fs", "process"] }
+libc = "0.2.192"
 sysinfo = { version = "0.40.5", default-features = false, features = ["disk"] }
 rand = { version = "0.10.5", default-features = false, features = ["chacha"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm", "layout-cache"] }
